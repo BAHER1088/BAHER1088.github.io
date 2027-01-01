@@ -43,7 +43,9 @@
         --ink: #102c22;
         --edge: clamp(24px, 3.35vw, 90px);
         --bar: clamp(76px, 9.3svh, 108px);
-        --vh: max(580px, 100svh);
+        /* Keep scroll targets fixed when mobile browser bars slide in or out. */
+        --scene-min: 580px;
+        --stop-height: max(var(--scene-min), 100lvh);
         --ease: cubic-bezier(0.22, 0.83, 0.25, 1);
         color-scheme: light;
       }
@@ -308,11 +310,11 @@
       /* Hero and scroll distance. The script adds one stop per project. */
       .intro {
         position: relative;
-        height: calc(var(--stops, 2) * var(--vh));
+        height: calc(var(--stops, 2) * var(--stop-height));
       }
       #projects {
         position: absolute;
-        top: calc(var(--slot, 1) * var(--vh));
+        top: calc(var(--slot, 1) * var(--stop-height));
         width: 1px;
         height: 1px;
       }
@@ -320,7 +322,8 @@
         isolation: isolate;
         position: sticky;
         top: 0;
-        height: var(--vh);
+        /* Only the visible scene follows the space available below the toolbar. */
+        height: max(var(--scene-min), 100dvh);
         overflow: hidden;
         background: linear-gradient(180deg, #0b3828 3%, #145039 46%, #a3d7be);
       }
@@ -1850,7 +1853,7 @@
         :root {
           --bar: 74px;
           --edge: 5vw;
-          --vh: max(620px, 100svh);
+          --scene-min: 620px;
         }
         .menu {
           height: 42px;
@@ -2255,7 +2258,8 @@
           overflow: hidden;
         }
         .scene {
-          top: calc(-1 * var(--vh));
+          top: calc(-1 * var(--stop-height));
+          height: var(--stop-height);
           overflow: visible;
         }
         .work {
@@ -3807,7 +3811,7 @@
         previewIndex = 0,
         slideTimer;
       let autoPlay = !reduced.matches;
-      let height, startFrame, endFrame;
+      let stopHeight, sceneHeight, startFrame, endFrame;
       let mode = 'hero',
         timer,
         launchTimer,
@@ -3877,7 +3881,9 @@
       // The subject's hair starts at y=97. The final laptop spans x=140–1148, y=71–682.
       function layout() {
         const w = scene.clientWidth,
-          h = (height = scene.clientHeight);
+          h = scene.clientHeight;
+        sceneHeight = h;
+        stopHeight = $('home').getBoundingClientRect().height / aboutStop;
         const mob = compact.matches,
           bar = $('header').offsetHeight;
         const topClear =
@@ -3904,7 +3910,7 @@
         };
         let ds, dx, dy;
         if (mob) {
-          const top = one('.project-info').offsetTop + projectHeight() + 15;
+          const top = one('.project-info').offsetTop + projectHeight(w, bar) + 15;
           const bottom = h - 88;
           ds = Math.min((w - 18) / 1008, Math.max(0.12, (bottom - top) / 618));
           dx = w / 2 - 644 * ds;
@@ -3976,15 +3982,15 @@
         lastMix = mix;
         const [x, y, s] = startFrame.map((v, i) => v + (endFrame[i] - v) * mix);
         (rewind.hidden ? film : rewind).style.transform = move([x, y, s]);
-        const ratio = fill.canvas.height / height;
+        const ratio = fill.canvas.height / sceneHeight;
         fill.setTransform(1, 0, 0, s * ratio, 0, y * ratio);
         fill.globalAlpha = 1;
         fill.fillStyle = studioTint;
-        fill.fillRect(0, -y / s - 1, 2, height / s + 2);
+        fill.fillRect(0, -y / s - 1, 2, sceneHeight / s + 2);
         if (mix > 0) {
           fill.fillStyle = projectTint;
           fill.globalAlpha = mix;
-          fill.fillRect(0, -y / s - 1, 2, height / s + 2);
+          fill.fillRect(0, -y / s - 1, 2, sceneHeight / s + 2);
         }
       }
 
@@ -4195,10 +4201,10 @@
       // Each project has a full viewport of native scroll space. A short gesture
       // advances one stop. A scrollbar drag can still skip directly to any section.
       function chooseStop(y) {
-        const r = y / height,
-          extra = Math.max(0, height - innerHeight);
-        const threshold = Math.min(38, height * 0.045);
-        const start = settledStop * height;
+        const r = y / stopHeight,
+          extra = Math.max(0, sceneHeight - innerHeight);
+        const threshold = Math.min(38, stopHeight * 0.045);
+        const start = settledStop * stopHeight;
         let next = Math.round(r);
         if (r >= aboutStop) return aboutStop;
         if (shortScreen.matches && r < 1) return 1;
@@ -4226,7 +4232,7 @@
 
       function onScroll() {
         const y = Math.max(0, scrollY),
-          r = y / height;
+          r = y / stopHeight;
         const direction = Math.sign(y - lastY);
         if (shortScreen.matches) {
           if (inMotion()) finishTravel(0);
@@ -4241,8 +4247,8 @@
         if (!linked && direction && pinTarget === null) target = chooseStop(y);
         followProjects();
         if (shortScreen.matches) {
-          const limit = index === projects.length - 1 ? height : Math.max(0, height - innerHeight);
-          const offset = Math.min(limit, Math.max(0, y - (index + 1) * height));
+          const limit = index === projects.length - 1 ? stopHeight : Math.max(0, sceneHeight - innerHeight);
+          const offset = Math.min(limit, Math.max(0, y - (index + 1) * stopHeight));
           $('work').style.setProperty('--offset', -offset + 'px');
         } else if (linked === 'home') {
           if (r <= 1.01) home();
@@ -4254,7 +4260,7 @@
         lastY = y;
         $('header').classList.toggle('solid', r > projects.length + 0.01);
         let active =
-          headingHome() || (mode === 'stacked' && y < height - innerHeight * 0.22) ? '' : 'projects';
+          headingHome() || (mode === 'stacked' && y < stopHeight - innerHeight * 0.22) ? '' : 'projects';
         for (const key of ['about', 'experience', 'contact'])
           if ($(key).getBoundingClientRect().top <= innerHeight * 0.26) active = key;
         if (y + innerHeight >= document.documentElement.scrollHeight - 4) active = 'contact';
@@ -4272,16 +4278,16 @@
           linked = '';
           if (gallery.open) return;
           settledStop = target;
-          if (scrollY >= aboutStop * height - 1 || (shortScreen.matches && scrollY < height)) return;
-          const start = target * height;
-          const end = start + Math.max(0, height - innerHeight);
+          if (scrollY >= aboutStop * stopHeight - 1 || (shortScreen.matches && scrollY < stopHeight)) return;
+          const start = target * stopHeight;
+          const end = start + Math.max(0, sceneHeight - innerHeight);
           const top = Math.max(start, Math.min(end, scrollY));
           if (Math.abs(top - scrollY) < 1) return;
-          const transition = top === aboutStop * height || scrollY > projects.length * height;
+          const transition = top === aboutStop * stopHeight || scrollY > projects.length * stopHeight;
           if (transition) linked = target === aboutStop ? 'about' : 'projects';
           // Ease the native thumb along with the slide without interpreting the
           // browser's intermediate scroll positions as new gestures.
-          const betweenProjects = !transition && mode === 'work' && scrollY >= height && top >= height;
+          const betweenProjects = !transition && mode === 'work' && scrollY >= stopHeight && top >= stopHeight;
           const smooth = (betweenProjects || transition) && !reduced.matches;
           pinTarget = betweenProjects && smooth ? top : null;
           window.scrollTo({ top, behavior: smooth ? 'smooth' : 'instant' });
@@ -4320,9 +4326,13 @@
 
       // Reserve the tallest caption on compact screens. The laptop stays aligned
       // when descriptions change length or a row of technology labels wraps.
-      let captionHeight = 0;
-      function projectHeight() {
-        if (!captionHeight) {
+      // The header height changes at the compact layout breakpoints. Toolbar
+      // movement within the same layout can reuse all five text measurements.
+      let captionHeight = 0, captionWidth, captionBar;
+      function projectHeight(width, bar) {
+        if (!captionHeight || width !== captionWidth || bar !== captionBar) {
+          captionWidth = width;
+          captionBar = bar;
           const samples = projects.map((item) => {
             const layer = copyLayer('measuring');
             writeProject(layer, item);
@@ -4508,7 +4518,7 @@
           pinTarget = null;
           settledStop = target = index + 1;
           linked = '';
-          window.scrollTo({ top: target * height, behavior: 'instant' });
+          window.scrollTo({ top: target * stopHeight, behavior: 'instant' });
         }
       }
 
@@ -4753,8 +4763,8 @@
             target = next + 1;
           } else target = linked === 'home' ? 0 : aboutStop;
           settledStop = target;
-          if (linked === 'projects' && scrollY <= height * 1.01) dive();
-          if (linked === 'home' && scrollY <= height * 1.01) home();
+          if (linked === 'projects' && scrollY <= stopHeight * 1.01) dive();
+          if (linked === 'home' && scrollY <= stopHeight * 1.01) home();
           clearTimeout(settle);
           settle = setTimeout(() => {
             linked = '';
@@ -4798,8 +4808,8 @@
           }
           if (
             gallery.open ||
-            ((mode === 'work' || (mode === 'stacked' && scrollY > height * 0.7)) &&
-              scrollY < height * (projects.length + 0.54) &&
+            ((mode === 'work' || (mode === 'stacked' && scrollY > stopHeight * 0.7)) &&
+              scrollY < stopHeight * (projects.length + 0.54) &&
               !menuOpen())
           ) {
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -4867,13 +4877,20 @@
         if (compileIntro) compileIntro(Promise.all([studioReady, layoutReady]), entrance);
         else entrance();
         addEventListener('resize', () => {
-          captionHeight = 0;
-          const pinned = pinTarget !== null || Math.abs(scrollY - (index + 1) * height) < 2;
-          pinTarget = null;
+          const previous = stopHeight;
+          const pinned = pinTarget !== null || Math.abs(scrollY - (index + 1) * previous) < 2;
           layout();
-          if (pinned) window.scrollTo({ top: (index + 1) * height, behavior: 'instant' });
+          // A toolbar resize must not interrupt a swipe or an in-progress snap.
+          if (stopHeight !== previous) {
+            pinTarget = null;
+            if (pinned) window.scrollTo({ top: (index + 1) * stopHeight, behavior: 'instant' });
+          }
           onScroll();
         });
+        // Some mobile browsers update dvh separately from the window resize event.
+        new ResizeObserver(() => {
+          if (scene.clientHeight !== sceneHeight) layout();
+        }).observe(scene);
         // A manual gesture can interrupt an anchor's smooth scroll.
         addEventListener(
           'wheel',
@@ -4882,22 +4899,22 @@
             linked = '';
             // A wheel event can cancel a native smooth scroll. Carry that event's
             // distance forward from the destination instead of losing the new input.
-            const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1);
+            const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stopHeight : 1);
             if (pinTarget !== null && e.cancelable && delta) {
               e.preventDefault();
-              const top = pinTarget + Math.max(-height, Math.min(height, delta));
+              const top = pinTarget + Math.max(-stopHeight, Math.min(stopHeight, delta));
               pinTarget = null;
               window.scrollTo({ top, behavior: 'instant' });
               return;
             }
             // Keep a single oversized wheel movement from skipping a whole project.
-            if (!e.cancelable || shortScreen.matches || Math.abs(scrollY - settledStop * height) > 2) return;
+            if (!e.cancelable || shortScreen.matches || Math.abs(scrollY - settledStop * stopHeight) > 2) return;
             const next = settledStop + Math.sign(delta);
-            if (Math.abs(delta) <= height || next < 0 || next > aboutStop) return;
+            if (Math.abs(delta) <= stopHeight || next < 0 || next > aboutStop) return;
             e.preventDefault();
             const transition = next === aboutStop || settledStop === aboutStop;
             window.scrollTo({
-              top: next * height,
+              top: next * stopHeight,
               behavior: transition && !reduced.matches ? 'smooth' : 'instant',
             });
           },
