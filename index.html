@@ -489,6 +489,7 @@
         transform-origin: 0 0;
       }
       .pass {
+        --enlarged: scale(1.52) rotate(-3.5deg);
         display: block;
         position: absolute;
         left: -291px;
@@ -506,6 +507,31 @@
       .pass:focus-visible .card {
         outline: 6px solid var(--lime);
         outline-offset: 7px;
+      }
+      /* Zoom the sleeve and print together, anchored near the lower right edge. */
+      .pass-art {
+        position: relative;
+        height: 100%;
+        transform-origin: 70% 89%;
+        transition: transform 0.32s var(--ease);
+      }
+      .pass:focus-visible .pass-art {
+        transform: var(--enlarged);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .pass:hover .pass-art {
+          transform: var(--enlarged);
+        }
+        /* Keep the original hit area while the card straightens under the pointer. */
+        .pass:hover:after {
+          content: '';
+          position: absolute;
+          inset: 536px 172px 102px;
+          pointer-events: auto;
+        }
+      }
+      .pass:is(:hover, :focus-visible) {
+        animation-play-state: running, paused;
       }
       #sleeve {
         width: 100%;
@@ -1096,10 +1122,26 @@
         border-radius: 8px;
         padding: clamp(16px, 2vw, 32px);
         box-shadow: 0 18px 80px #0006;
+        opacity: 0;
+        transform: var(--screen, none);
+      }
+      dialog.visible {
+        opacity: 1;
+        transform: none;
+        transition: transform 0.38s var(--ease), opacity 0.23s ease-out;
+      }
+      dialog.closing {
+        transition: transform 0.26s cubic-bezier(.4, 0, .4, 1), opacity 0.22s 0.04s ease-in;
       }
       dialog::backdrop {
         background: #031610db;
         backdrop-filter: blur(8px);
+        opacity: 0;
+        transition: opacity 0.25s ease-in;
+      }
+      dialog.visible::backdrop {
+        opacity: 1;
+        transition-timing-function: ease-out;
       }
       body:has(dialog[open]) {
         overflow: hidden;
@@ -1668,24 +1710,44 @@
           padding: 0 1em;
         }
         #nav {
-          display: none;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
           top: 100%;
           left: 0;
-          transform: none;
           right: 0;
           padding: 8px var(--edge) 28px;
           background: var(--pine);
           box-shadow: 0 18px 34px #041a1533;
+          /* Reveal a solid panel so the hero text never shows through its links. */
+          transform: none;
+          clip-path: inset(0 0 100%);
+          visibility: hidden;
+          pointer-events: none;
+          transition:
+            clip-path 0.22s ease-in,
+            visibility 0s 0.22s;
         }
         .expanded #nav {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 12px;
+          visibility: visible;
+          pointer-events: auto;
+          clip-path: inset(0 0 -48px);
+          transition: clip-path 0.32s cubic-bezier(.3, .72, .26, 1);
         }
-        .expanded #nav .tab {
+        #nav .tab {
           height: 48px;
           font-size: 16px;
+          opacity: 0;
+          transform: translateY(-10px);
+          transition: transform 0.18s ease, opacity 0.16s ease, background 0.22s;
+        }
+        .expanded #nav .tab {
+          opacity: 1;
           transform: none;
+          transition: transform 0.26s var(--ease), opacity 0.2s ease, background 0.22s;
+        }
+        .expanded #nav .tab:nth-child(n + 3) {
+          transition-delay: 0.05s;
         }
         .topbar.expanded {
           background: var(--pine);
@@ -2006,7 +2068,8 @@
       @media (prefers-reduced-motion: reduce) {
         *,
         *:before,
-        *:after {
+        *:after,
+        dialog::backdrop {
           animation: none !important;
           transition: none !important;
           scroll-behavior: auto !important;
@@ -2365,13 +2428,15 @@
             <!-- The pass shares the About photo. Adjust only its crop in #badgePortrait. -->
             <div class="strap" id="strap">
               <a href="#about" class="pass" aria-label="About Baher Hossam">
-                <img id="sleeve" alt="" draggable="false" />
-                <div class="card">
-                  <div class="pass-head">DEVELOPER<br />PASS<span>&lt;/&gt;</span></div>
-                  <div class="pass-photo"><span id="badgePortrait" aria-hidden="true"></span><i>✳</i></div>
-                  <b>Baher Hossam</b><small>FULL-STACK WEB DEVELOPER</small>
-                  <div class="barcode"></div>
-                  <div class="serial"><span>BH – 1088</span><span>CAIRO, EG</span></div>
+                <div class="pass-art">
+                  <img id="sleeve" alt="" draggable="false" />
+                  <div class="card">
+                    <div class="pass-head">DEVELOPER<br />PASS<span>&lt;/&gt;</span></div>
+                    <div class="pass-photo"><span id="badgePortrait" aria-hidden="true"></span><i>✳</i></div>
+                    <b>Baher Hossam</b><small>FULL-STACK WEB DEVELOPER</small>
+                    <div class="barcode"></div>
+                    <div class="serial"><span>BH – 1088</span><span>CAIRO, EG</span></div>
+                  </div>
                 </div>
               </a>
             </div>
@@ -3005,7 +3070,8 @@
       }
 
       function entrance() {
-        document.querySelectorAll('.topbar .tab,.logo,.menu').forEach((el, i) => {
+        const items = compact.matches ? '.logo,.cv,.menu' : '.topbar .tab,.logo';
+        all(items).forEach((el, i) => {
           animate(
             el,
             [
@@ -3025,19 +3091,6 @@
           540,
           580
         );
-        one('.card').addEventListener('pointerenter', () => {
-          if (!reduced.matches && mode === 'hero')
-            one('.pass').animate(
-              [
-                { rotate: '0deg' },
-                { rotate: '-5deg' },
-                { rotate: '3deg' },
-                { rotate: '-1deg' },
-                { rotate: '0deg' },
-              ],
-              { duration: 1240, easing: 'ease-out' }
-            );
-        });
       }
 
       function stopPlayback() {
@@ -3463,10 +3516,47 @@
         $('large').src = media[key];
         $('large').alt = alt;
         $('caption').textContent = imageIndex + 1 + ' / ' + shots.length + ' · ' + alt;
-        animate($('large'), [{ opacity: 0 }, { opacity: 1 }], 240);
+        if (gallery.open) animate($('large'), [{ opacity: 0 }, { opacity: 1 }], 240);
+      }
+
+      // Start and end the gallery at the laptop screen, even after a phone rotation.
+      function galleryOrigin() {
+        const screen = $('display').getBoundingClientRect();
+        const x = screen.left + screen.width / 2 - (gallery.offsetLeft + gallery.offsetWidth / 2);
+        const y = screen.top + screen.height / 2 - (gallery.offsetTop + gallery.offsetHeight / 2);
+        const scale = Math.min(screen.width / gallery.offsetWidth, screen.height / gallery.offsetHeight, 0.88);
+        gallery.style.setProperty('--screen', move([x, y, scale]));
+      }
+
+      function openGallery() {
+        if (gallery.open) return;
+        clearTimeout(slideTimer);
+        screenshot(previewIndex);
+        gallery.showModal();
+        if (!reduced.matches) {
+          galleryOrigin();
+          // Commit the thumbnail position before transitioning to the full dialog.
+          gallery.getBoundingClientRect();
+        }
+        gallery.classList.add('visible');
+      }
+
+      async function closeGallery() {
+        if (!gallery.classList.contains('visible')) return;
+        previewIndex = imageIndex;
+        displayShot();
+        if (!reduced.matches) galleryOrigin();
+        gallery.classList.replace('visible', 'closing');
+        // Keep the native focus trap and scroll lock until the exit finishes.
+        await Promise.allSettled(gallery.getAnimations().map((animation) => animation.finished));
+        gallery.close();
+        gallery.classList.remove('closing');
+        gallery.style.removeProperty('--screen');
+        schedulePreview();
       }
 
       function step(dir) {
+        if (gallery.classList.contains('closing')) return;
         if (gallery.open) screenshot(imageIndex + dir);
         else {
           updateProject(index + dir);
@@ -3509,6 +3599,7 @@
 
       function setMenu(open) {
         $('header').classList.toggle('expanded', open);
+        $('nav').inert = compact.matches && !open;
         one('.menu').setAttribute('aria-expanded', String(open));
         one('.menu').setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
       }
@@ -3657,6 +3748,8 @@
         enableContactForm();
         all('#experience details').forEach(enableExperience);
         const menuOpen = () => $('header').classList.contains('expanded');
+        setMenu(false);
+        compact.addEventListener('change', () => setMenu(false));
         one('.menu').onclick = () => setMenu(!menuOpen());
         document.addEventListener('click', (e) => {
           if (!e.target.closest('.menu')) setMenu(false);
@@ -3679,25 +3772,19 @@
           }, 1300);
         });
         all('.prev,.next').forEach((b) => (b.onclick = () => step(b.classList.contains('prev') ? -1 : 1)));
-        $('display').onclick = () => {
-          if (gallery.open) return;
-          clearTimeout(slideTimer);
-          screenshot(previewIndex);
-          gallery.showModal();
-        };
+        $('display').onclick = openGallery;
         $('playback').onclick = () => {
           autoPlay = !autoPlay;
           schedulePreview();
         };
-        gallery.addEventListener('close', () => {
-          previewIndex = imageIndex;
-          displayShot();
-          schedulePreview();
-        });
         document.addEventListener('visibilitychange', schedulePreview);
-        $('dismiss').onclick = () => gallery.close();
+        $('dismiss').onclick = closeGallery;
+        gallery.addEventListener('cancel', (e) => {
+          e.preventDefault();
+          closeGallery();
+        });
         gallery.addEventListener('click', (e) => {
-          if (e.target === gallery) gallery.close();
+          if (e.target === gallery) closeGallery();
         });
         enableSwipe(gallery);
         enableSwipe($('work'));
@@ -3789,7 +3876,6 @@
           layout();
           if (pinned) window.scrollTo({ top: (index + 1) * height, behavior: 'instant' });
           onScroll();
-          if (!compact.matches) setMenu(false);
         });
         // A manual gesture can interrupt an anchor's smooth scroll.
         addEventListener(
