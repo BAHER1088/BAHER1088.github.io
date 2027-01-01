@@ -1578,6 +1578,59 @@
       .contact-form label:focus-within {
         color: var(--lime);
       }
+      /* Share the control's grid cell so the beam follows a resized message box. */
+      .field-beam {
+        display: none;
+      }
+      @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+        @supports (offset-path: inset(1px round 3px)) and (mask-composite: exclude) {
+          .contact-form label > :is(input, textarea, .field-beam) {
+            grid-area: 2 / 1;
+          }
+          .contact-form :is(input, textarea):focus {
+            border-color: #ddff7299;
+            outline-color: #ddff7233;
+            box-shadow: 0 0 12px #ddff7214;
+          }
+          .contact-form :focus + .field-beam {
+            display: block;
+            position: relative;
+            overflow: hidden;
+            pointer-events: none;
+            margin: -1px;
+            padding: 3px;
+            border-radius: 4px;
+            mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+            mask-composite: exclude;
+          }
+          /* The bright tip leads a softer trail around the perimeter. */
+          .field-beam::before,
+          .field-beam::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 96px;
+            aspect-ratio: 1;
+            offset-path: inset(1.5px round 3px);
+            offset-rotate: 0deg;
+            background: radial-gradient(closest-side, var(--lime), transparent);
+            animation: borderBeam 2.8s linear infinite;
+          }
+          .field-beam::after {
+            width: 60px;
+            background: radial-gradient(closest-side, white 8%, var(--lime) 48%, transparent);
+            animation-delay: -0.12s;
+          }
+          .wide .field-beam::before,
+          .wide .field-beam::after {
+            animation-duration: 4s;
+          }
+          @keyframes borderBeam {
+            to { offset-distance: 100%; }
+          }
+        }
+      }
       .form-actions {
         display: flex;
         align-items: center;
@@ -3415,6 +3468,7 @@
                   maxlength="100"
                   required
                 />
+                <span class="field-beam" aria-hidden="true"></span>
               </label>
               <label for="contact-email">
                 Email
@@ -3427,6 +3481,7 @@
                   maxlength="254"
                   required
                 />
+                <span class="field-beam" aria-hidden="true"></span>
               </label>
               <label class="wide" for="contact-subject">
                 Subject
@@ -3438,6 +3493,7 @@
                   maxlength="150"
                   required
                 />
+                <span class="field-beam" aria-hidden="true"></span>
               </label>
               <label class="wide" for="contact-message">
                 Message
@@ -3448,6 +3504,7 @@
                   placeholder="Tell me about the role or project…"
                   maxlength="3000"
                   required></textarea>
+                <span class="field-beam" aria-hidden="true"></span>
               </label>
               <div class="form-actions wide">
                 <button class="ink-link" type="submit" aria-describedby="formNote" disabled>
@@ -4610,6 +4667,10 @@
         // A restored scroll position or a direct section link can precede font
         // readiness. Give onScroll and the camera a valid first frame right away.
         layout();
+        // A direct Contact link should land before project scroll snapping starts.
+        if (location.hash === '#contact' && performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+          $('contact').scrollIntoView({ behavior: 'instant' });
+        }
         if (location.hash && location.hash !== '#home' && scrollY > 0) showProject();
         const layoutReady = document.fonts.ready.then(() => {
           captionHeight = 0;
