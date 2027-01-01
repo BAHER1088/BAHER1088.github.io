@@ -1544,10 +1544,27 @@
       .field-error {
         min-height: 1.3em;
         margin-top: 4px;
-        color: #ffdbcc;
+        color: #ffc9c9;
         font-size: clamp(14px, 1vw, 17px);
         font-weight: 500;
         line-height: 1.3;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .field-error {
+          opacity: 0;
+          transform: translateY(-4px);
+          transition: opacity 160ms ease-in, transform 160ms ease-in;
+        }
+        .field-error:not(:empty) {
+          opacity: 1;
+          transform: translateY(0);
+          transition: opacity 200ms ease-out, transform 240ms cubic-bezier(.2, .8, .3, 1);
+        }
+        /* Keep a visual copy for the fade-out while the live region clears immediately. */
+        .field-error:empty::before {
+          content: attr(data-exit-text) / "";
+          user-select: none;
+        }
       }
       .contact-form .wide {
         grid-column: 1/-1;
@@ -1591,9 +1608,16 @@
       .form-field:focus-within label {
         color: var(--lime);
       }
+      .form-field label:has(+ [aria-invalid="true"]:focus) {
+        color: #ffabab;
+      }
       /* Share the control's grid cell so the beam follows a resized message box. */
       .field-beam {
         display: none;
+        color: var(--lime);
+      }
+      [aria-invalid="true"] + .field-beam {
+        color: #ff354b;
       }
       @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
         @supports (offset-path: inset(1px round 3px)) and (mask-composite: exclude) {
@@ -1604,6 +1628,10 @@
             border-color: #ddff7299;
             outline-color: #ddff7233;
             box-shadow: 0 0 12px #ddff7214;
+          }
+          .contact-form :is(input, textarea)[aria-invalid="true"]:focus {
+            outline-color: #ff526133;
+            box-shadow: 0 0 12px #ff354b26;
           }
           .contact-form :focus + .field-beam {
             display: block;
@@ -1627,12 +1655,12 @@
             aspect-ratio: 1;
             offset-path: inset(1.5px round 3px);
             offset-rotate: 0deg;
-            background: radial-gradient(closest-side, var(--lime), transparent);
+            background: radial-gradient(closest-side, currentColor, transparent);
             animation: borderBeam 2.8s linear infinite;
           }
           .field-beam::after {
             width: 60px;
-            background: radial-gradient(closest-side, white 8%, var(--lime) 48%, transparent);
+            background: radial-gradient(closest-side, white 8%, currentColor 48%, transparent);
             animation-delay: -0.12s;
           }
           .wide .field-beam::before,
@@ -1645,7 +1673,9 @@
         }
       }
       .contact-form :is(input, textarea)[aria-invalid="true"] {
-        border-color: #ffb69e;
+        border-color: #ff8189;
+        outline-color: #ff8189;
+        caret-color: #ffabab;
       }
       .form-actions {
         display: flex;
@@ -4482,17 +4512,22 @@
           subject: 'Enter a subject.',
           message: 'Write a message.',
         };
+        const checkedFields = new Set();
         let sending = false;
         let statusTimer;
 
         function setFieldError(field, message) {
           const error = $(field.getAttribute('aria-describedby'));
-          if (error.textContent !== message) error.textContent = message;
+          if (error.textContent === message) return;
+          if (!message) error.dataset.exitText = error.textContent;
+          error.textContent = message;
           if (message) field.setAttribute('aria-invalid', 'true');
           else field.removeAttribute('aria-invalid');
         }
 
         function validateField(field) {
+          // After the first blur or submit, keep the message and beam in sync as the visitor edits.
+          checkedFields.add(field);
           let message = '';
           if (!field.value.trim()) {
             message = requiredMessages[field.name];
@@ -4530,10 +4565,11 @@
           field.addEventListener('blur', () => validateField(field));
           field.addEventListener('input', () => {
             if (!sending && note.dataset.state !== 'idle') showStatus();
-            if (field.hasAttribute('aria-invalid')) validateField(field);
+            if (checkedFields.has(field)) validateField(field);
           });
         });
         form.addEventListener('reset', () => {
+          checkedFields.clear();
           inputs.forEach((field) => setFieldError(field, ''));
         });
         form.addEventListener('submit', async (event) => {
