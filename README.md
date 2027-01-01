@@ -8,7 +8,16 @@ GitHub Pages publishes the root of `main` at [baher1088.github.io](https://baher
 
 For a different static host, upload **only `index.html`**. Keep the filename lowercase. The page works at a domain root or in a subfolder.
 
-The CV, phone number and email are public. The hosted contact form sends submissions through [FormSubmit](https://formsubmit.co/documentation). For first-time setup, submit a test from the published URL, confirm the activation email in the recipient inbox, then send a second test to verify delivery. Opening the file directly on your computer creates an email draft instead.
+The CV, phone number and email are public. The hosted contact form sends messages through [EmailJS](https://www.emailjs.com/docs/rest-api/send/). Opening the file directly on your computer creates an email draft instead.
+
+## Contact form
+
+The page sends a JSON request to EmailJS without leaving the portfolio. It clears the fields after EmailJS accepts the message and keeps them available if the request fails.
+
+- Edit `emailSettings` under `SITE SETTINGS` to change the service, template, public key or sender. Only use the EmailJS public key in the page.
+- Keep the visible email address and its `mailto:` link in sync. The form sends the visible address as `to_email`. Check the template's **To Email** field in EmailJS. A fixed address there overrides the value sent by the form.
+- Set **Reply To** to `{{from_email}}`. The other template fields are `from_name`, `subject`, `message` and `from_email_sender`.
+- If the EmailJS account limits allowed origins, include `https://baher1088.github.io`. After configuration changes, send one test from the published page and check the intended inbox.
 
 ## Customize
 
@@ -20,8 +29,8 @@ Search for these comments in `index.html`. Keep the HTML IDs in place so the nav
 | `/* THEME` | Colors, spacing and header height |
 | `HEADER` and `INTRO` | Logo, name, role, developer pass, city and social links |
 | `ABOUT` and `EXPERIENCE` | Biography, skills, education and expandable roles |
-| `CONTACT` | Visible email, mailto link, form destination, phone number and footer links |
-| `// SITE SETTINGS` | Clock time zone and slideshow speed |
+| `CONTACT` | Visible email, mailto link, phone number and footer links |
+| `// SITE SETTINGS` | EmailJS settings, clock time zone and slideshow speed |
 | `// PROJECTS` | Project order, titles, summaries, technologies, GitHub repositories and screenshots |
 
 To add a project, copy one object in the `projects` array. Give it a repository in `owner/repository` format and at least one screenshot. Each entry in `shots` pairs an embedded file key with a description, such as `['dashboard', 'Monthly sales dashboard']`. The scroll distance and counter update automatically. The `data-project` link in Experience uses zero-based positions, so the fifth project is `4`.

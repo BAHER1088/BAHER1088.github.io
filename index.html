@@ -1541,10 +1541,25 @@
         min-height: 48px;
         gap: 0.95em;
       }
+      .form-actions .ink-link:disabled {
+        background: #b5ce9e;
+        box-shadow: none;
+        transform: none;
+        cursor: not-allowed;
+      }
+      .contact-form[aria-busy="true"] .ink-link {
+        cursor: wait;
+      }
       .form-actions small {
         color: #cde0d5;
         font-size: clamp(14px, 1vw, 17px);
         text-wrap: pretty;
+      }
+      .form-actions small[data-state="success"] {
+        color: var(--lime);
+      }
+      .form-actions small[data-state="error"] {
+        color: #ffdbcc;
       }
       .feedback {
         position: absolute;
@@ -2550,7 +2565,7 @@
 
       <!--
         CONTACT
-        Update the visible address, mailto link and form action together.
+        Update the visible address and mailto link together. EmailJS uses the same recipient.
         Use international format for the phone link and check both profile URLs.
       -->
       <footer id="contact">
@@ -2573,17 +2588,16 @@
               <a class="phone" href="tel:+201091968221">+20 109 196 8221</a>
             </div>
             <!--
-              The published site posts to FormSubmit. A local file opens an email draft.
-              Keep the email field name for replies and leave the hidden spam trap empty.
+              The hosted form uses EmailJS. Local file previews open an email draft.
+              Keep the field names in sync with enableContactForm() and leave the spam trap empty.
             -->
             <form
               class="contact-form"
               id="contactForm"
               aria-label="Contact Baher"
-              action="https://formsubmit.co/baherHossam1@gmail.com"
+              action="https://api.emailjs.com/api/v1.0/email/send"
               method="post">
-              <input type="hidden" name="_subject" value="Portfolio enquiry" />
-              <input type="text" name="_honey" autocomplete="off" tabindex="-1" hidden />
+              <input type="text" name="website" autocomplete="off" tabindex="-1" hidden />
               <label for="contact-name">
                 Name
                 <input
@@ -2630,10 +2644,10 @@
                   required></textarea>
               </label>
               <div class="form-actions wide">
-                <button class="ink-link" type="submit" aria-describedby="formNote">
-                  Send message <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
+                <button class="ink-link" type="submit" aria-describedby="formNote" disabled>
+                  <span>Send message</span> <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
                 </button>
-                <small id="formNote">Messages go through FormSubmit.</small>
+                <small id="formNote" role="status" aria-atomic="true">Use the email link if JavaScript is off.</small>
               </div>
             </form>
           </div>
@@ -2682,6 +2696,15 @@
       // The clock uses an IANA time zone. Edit the city in the hero and bio separately.
       const slideSpeed = 1.3;
       const timeZone = 'Africa/Cairo';
+
+      // EmailJS browser settings. Never put a private key or a Gmail password here.
+      // The template should use {{to_email}} for delivery and {{from_email}} for replies.
+      const emailSettings = {
+        serviceId: 'service_h165kiu',
+        templateId: 'template_bzau0dc',
+        publicKey: 'g_EiyzqzIwOJ2ESt4',
+        sender: 'Bahercheetah1088@gmail.com',
+      };
 
       // PROJECTS
       // Copy a project object to add a slide. Array order determines the scroll order.
@@ -3522,36 +3545,97 @@
         });
       }
 
-      // Include the visible subject in the email subject line.
       function enableContactForm() {
-        const form = $('contactForm'),
-          fields = form.elements;
+        const form = $('contactForm');
+        const fields = form.elements;
+        const inputs = [...form.querySelectorAll('[required]')];
+        const submit = form.querySelector('button[type="submit"]');
+        const label = submit.querySelector('span');
+        const note = $('formNote');
         const local = location.protocol === 'file:';
-        if (local) $('formNote').textContent = 'Finish sending in your email app.';
-        form.addEventListener('input', (e) => e.target.setCustomValidity(''));
-        form.addEventListener('submit', (e) => {
-          for (const field of form.querySelectorAll('[required]')) {
-            field.value = field.value.trim();
-            if (!field.value) {
-              e.preventDefault();
-              field.setCustomValidity('Please enter more than spaces.');
-              field.reportValidity();
-              return;
-            }
-          }
-          const subject = 'Portfolio enquiry — ' + fields.subject.value;
-          fields._subject.value = subject;
-          // A file preview has no site URL for FormSubmit to verify.
+        const hint = local ? 'Finish sending in your email app.' : 'All fields are required.';
+        let sending = false;
+        let statusTimer;
+
+        function updateButton() {
+          submit.disabled = sending || inputs.some((field) => !field.validity.valid || !field.value.trim());
+        }
+
+        function showStatus(state = 'idle', text = hint) {
+          clearTimeout(statusTimer);
+          note.dataset.state = state;
+          note.textContent = text;
+          if (state === 'success') statusTimer = setTimeout(showStatus, 4000);
+        }
+
+        function setSending(busy) {
+          sending = busy;
+          form.setAttribute('aria-busy', String(busy));
+          label.textContent = busy ? 'Sending…' : 'Send message';
+          inputs.forEach((field) => (field.readOnly = busy));
+          updateButton();
+        }
+
+        showStatus();
+        updateButton();
+        window.addEventListener('pageshow', updateButton);
+        form.addEventListener('input', () => {
+          if (!sending && note.dataset.state !== 'idle') showStatus();
+          updateButton();
+        });
+        form.addEventListener('change', updateButton);
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          updateButton();
+          if (submit.disabled || fields.website.value) return;
+
+          const name = fields.namedItem('name').value.trim();
+          const email = fields.email.value.trim();
+          const subject = fields.subject.value.trim();
+          const message = fields.message.value.trim();
           if (local) {
-            e.preventDefault();
-            const body =
-              fields.message.value + '\n\n' + fields.namedItem('name').value + '\n' + fields.email.value;
+            const body = message + '\n\n' + name + '\n' + email;
             location.href =
               $('email').href +
               '?subject=' +
-              encodeURIComponent(subject) +
+              encodeURIComponent('Portfolio enquiry — ' + subject) +
               '&body=' +
               encodeURIComponent(body);
+            return;
+          }
+
+          setSending(true);
+          showStatus('sending', 'Sending your message…');
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 20000);
+          try {
+            // Keep these six parameter names aligned with the EmailJS template.
+            const response = await fetch(form.action, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                service_id: emailSettings.serviceId,
+                template_id: emailSettings.templateId,
+                user_id: emailSettings.publicKey,
+                template_params: {
+                  from_name: name,
+                  from_email: email,
+                  subject,
+                  message,
+                  to_email: $('email').textContent.trim(),
+                  from_email_sender: emailSettings.sender,
+                },
+              }),
+            });
+            if (!response.ok) throw new Error('EmailJS request failed');
+            form.reset();
+            showStatus('success', 'Message sent. Thanks for getting in touch!');
+          } catch {
+            showStatus('error', 'Delivery unconfirmed. Try again or use the email link.');
+          } finally {
+            clearTimeout(timeout);
+            setSending(false);
           }
         });
       }
