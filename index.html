@@ -312,6 +312,12 @@
         position: relative;
         height: calc(var(--stops, 2) * var(--stop-height));
       }
+      #smallViewport {
+        position: absolute;
+        visibility: hidden;
+        height: 100svh;
+        width: 0;
+      }
       #projects {
         position: absolute;
         top: calc(var(--slot, 1) * var(--stop-height));
@@ -335,8 +341,13 @@
         inset: 0;
       }
       .studio {
-        background: #09291f linear-gradient(#09291f, #133c30 23%, #407362 50%, #81b5a3 75%, #a3d5c9) 0
-          var(--photo-y) / 100% var(--photo-h) no-repeat;
+        background:
+          linear-gradient(#09291f, #133c30 23%, #407362 50%, #81b5a3 75%, #a3d5c9)
+            0 var(--photo-y) / 100% var(--photo-h) no-repeat,
+          linear-gradient(
+            #09291f calc(var(--photo-y) + var(--photo-h) * 0.5),
+            #a3d5c9 calc(var(--photo-y) + var(--photo-h) * 0.5)
+          );
       }
       .photograph {
         position: absolute;
@@ -1946,16 +1957,42 @@
           z-index: 2;
         }
         .hero:after {
-          background: linear-gradient(to top, #031b14f0 1%, #04231b85 10%, #04231b00 23%);
+          /* Keep the portrait's lower edge shaded while the browser bars retreat. */
+          --extra: max(0px, 0px - var(--toolbar-offset, 0px));
+          background: linear-gradient(
+            to top,
+            #031b14 var(--extra),
+            #031b14f0 calc(1% + var(--extra)),
+            #04231b85 calc(10% + var(--extra)),
+            #04231b00 calc(23% + var(--extra))
+          );
+        }
+        .photograph {
+          top: 0;
+          left: 0;
+          width: 1180px;
+          height: 784px;
+          transform-origin: 0 0;
+          transform: translate(var(--photo-x), var(--photo-y)) scale(var(--photo-scale));
         }
         .studio:after {
           background: linear-gradient(#083224 0, #0a3929 22%, transparent 48%);
+        }
+        .studio:after,
+        .work:after {
+          bottom: calc(0px - var(--toolbar-offset, 0px));
         }
         #plate {
           mask-image: linear-gradient(transparent, #000 20%);
         }
         #sleeve {
           mask-image: linear-gradient(transparent 0%, #000 14%);
+        }
+        /* The background fills the viewport immediately. Move the controls with the laptop. */
+        .dock,
+        .project-controls,
+        .continue {
+          transform: translateY(var(--toolbar-offset, 0px));
         }
         .dock {
           grid-template-columns: 1fr 1fr;
@@ -2280,31 +2317,32 @@
           bottom: 18px;
         }
       }
-      @media (max-height: 720px) and (max-width: 860px) {
-        :root {
+      /* Use the height with browser bars visible for the whole gesture. */
+      @media (max-width: 860px) {
+        :root.short-mobile {
           --bar: 64px;
         }
-        .ticket {
+        :where(.short-mobile) .ticket {
           padding: 15px 24px;
         }
-        .project-copy p {
+        :where(.short-mobile) .project-copy p {
           font-size: 15px;
           margin: 16px auto 10px;
         }
-        .source {
+        :where(.short-mobile) .source {
           margin-top: 10px;
         }
-        .project-controls {
+        :where(.short-mobile) .project-controls {
           bottom: 17px;
         }
-        .continue {
+        :where(.short-mobile) .continue {
           bottom: 31px;
         }
-        .dock {
+        :where(.short-mobile) .dock {
           row-gap: 12px;
           bottom: 18px;
         }
-        .script {
+        :where(.short-mobile) .script {
           top: calc(var(--bar) + clamp(67px, 20vw, 140px));
         }
       }
@@ -3302,6 +3340,7 @@
         The textLength values reserve a gap for the portrait.
       -->
       <div class="intro" id="home">
+        <div id="smallViewport" aria-hidden="true"></div>
         <div id="projects"></div>
         <div class="scene" id="scene">
           <div class="studio" aria-hidden="true">
@@ -3820,7 +3859,8 @@
         previewIndex = 0,
         slideTimer;
       let autoPlay = !reduced.matches;
-      let stopHeight, sceneHeight, startFrame, endFrame;
+      let stopHeight, sceneHeight, sceneWidth, startFrame, endFrame;
+      let frameHeight, heightMotion = null;
       let mode = 'hero',
         timer,
         launchTimer,
@@ -3886,15 +3926,56 @@
         return Promise.all([...critical, cutout]);
       }
 
+      // Measure the page once per resize. Only the foreground eases between mobile
+      // toolbar heights. Never animate the sticky container or the scroll stops.
+      function layout() {
+        document.documentElement.classList.toggle('short-mobile', $('smallViewport').offsetHeight <= 720);
+        const w = scene.clientWidth,
+          mob = compact.matches,
+          bar = $('header').offsetHeight;
+        const easeHeight = mob && !shortScreen.matches && !reduced.matches && !document.hidden &&
+          w === sceneWidth && scrollY < stopHeight * aboutStop;
+        sceneWidth = w;
+        sceneHeight = scene.clientHeight;
+        stopHeight = $('home').getBoundingClientRect().height / aboutStop;
+        const projectTop = mob ? one('.project-info').offsetTop + projectHeight(w, bar) + 15 : 0;
+        const draw = () => frameScene(w, frameHeight, mob, bar, projectTop);
+
+        if (!easeHeight || Math.abs(sceneHeight - frameHeight) < 0.5) {
+          if (heightMotion) cancelAnimationFrame(heightMotion.frame);
+          heightMotion = null;
+          frameHeight = sceneHeight;
+        } else if (heightMotion) {
+          heightMotion.draw = draw;
+        } else {
+          heightMotion = { draw, speed: 0, last: performance.now(), frame: requestAnimationFrame(followHeight) };
+        }
+        draw();
+      }
+
+      // A critically damped spring can reverse without restarting on each resize.
+      // Use elapsed time so 60 Hz and 120 Hz screens settle at the same speed.
+      function followHeight(now) {
+        const motion = heightMotion;
+        const time = Math.max(0, Math.min(40, now - motion.last)) / 43;
+        motion.last = now;
+        const distance = frameHeight - sceneHeight;
+        const step = (motion.speed + distance) * time;
+        const decay = Math.exp(-time);
+        frameHeight = sceneHeight + (distance + step) * decay;
+        motion.speed = (motion.speed - step) * decay;
+        if (reduced.matches || (Math.abs(sceneHeight - frameHeight) < 0.25 && Math.abs(motion.speed) < 0.25)) {
+          frameHeight = sceneHeight;
+          heightMotion = null;
+        } else {
+          motion.frame = requestAnimationFrame(followHeight);
+        }
+        motion.draw();
+      }
+
       // Both stills, the cutout and the camera use the same 1180 x 784 coordinates.
       // The subject's hair starts at y=97. The final laptop spans x=140–1148, y=71–682.
-      function layout() {
-        const w = scene.clientWidth,
-          h = scene.clientHeight;
-        sceneHeight = h;
-        stopHeight = $('home').getBoundingClientRect().height / aboutStop;
-        const mob = compact.matches,
-          bar = $('header').offsetHeight;
+      function frameScene(w, h, mob, bar, projectTop) {
         const topClear =
           shortScreen.matches && w >= 540
             ? 229
@@ -3907,11 +3988,15 @@
         startFrame = [x, y, s];
         const last = one('.wordmark text:last-child');
         const surnameX = mob ? 675 : Math.min(837, Math.max(797, Math.round(720 + (76 * s * 1440) / w)));
-        last.setAttribute('x', surnameX);
-        last.setAttribute('textLength', 1439 - surnameX);
+        if (Number(last.getAttribute('x')) !== surnameX) {
+          last.setAttribute('x', surnameX);
+          last.setAttribute('textLength', 1439 - surnameX);
+        }
         const props = {
+          'toolbar-offset': h - sceneHeight + 'px',
           'photo-x': x + 'px',
           'photo-y': y + 'px',
+          'photo-scale': s,
           'photo-w': 1180 * s + 'px',
           'photo-h': 784 * s + 'px',
           'strap-size': mob ? Math.min(w / 1190, h / 2470) : Math.min(w / 1700, h / 1045),
@@ -3919,11 +4004,10 @@
         };
         let ds, dx, dy;
         if (mob) {
-          const top = one('.project-info').offsetTop + projectHeight(w, bar) + 15;
           const bottom = h - 88;
-          ds = Math.min((w - 18) / 1008, Math.max(0.12, (bottom - top) / 618));
+          ds = Math.min((w - 18) / 1008, Math.max(0.12, (bottom - projectTop) / 618));
           dx = w / 2 - 644 * ds;
-          dy = (top + bottom) / 2 - 376.5 * ds;
+          dy = (projectTop + bottom) / 2 - 376.5 * ds;
         } else {
           const mid = w * (w > 1080 ? 0.655 : 0.674);
           ds = Math.min((w * (w > 1080 ? 0.642 : 0.602)) / 1008, (h - bar - 92) / 611);
