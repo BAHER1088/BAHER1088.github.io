@@ -1,0 +1,17 @@
+# Local work and exported media
+/private/
+/exports/
+/backups/
+*.zip
+*.bak
+*.tmp
+.env
+.env.*
+
+# Editors, OS files and local tooling
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+node_modules/
