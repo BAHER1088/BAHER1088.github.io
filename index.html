@@ -2572,7 +2572,7 @@
 
       <!--
         CONTACT
-        Update the visible address and mailto link together. EmailJS uses the same recipient.
+        Keep the visible address and mailto link in sync with the fixed recipient in EmailJS.
         Use international format for the phone link and check both profile URLs.
       -->
       <footer id="contact">
@@ -2705,12 +2705,11 @@
       const timeZone = 'Africa/Cairo';
 
       // EmailJS browser settings. Never put a private key or a Gmail password here.
-      // The template should use {{to_email}} for delivery and {{from_email}} for replies.
+      // Set a fixed To Email in the template and use {{from_email}} for replies.
       const emailSettings = {
         serviceId: 'service_h165kiu',
-        templateId: 'template_bzau0dc',
-        publicKey: 'g_EiyzqzIwOJ2ESt4',
-        sender: 'Bahercheetah1088@gmail.com',
+        templateId: 'template_322rb4z',
+        publicKey: 'xHiIFmt4Q7li1YvKO',
       };
 
       // PROJECTS
@@ -3616,7 +3615,7 @@
           const controller = new AbortController();
           const timeout = setTimeout(() => controller.abort(), 20000);
           try {
-            // Keep these six parameter names aligned with the EmailJS template.
+            // EmailJS sets the sender and recipient. Only send the visitor's four fields.
             const response = await fetch(form.action, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -3630,8 +3629,6 @@
                   from_email: email,
                   subject,
                   message,
-                  to_email: $('email').textContent.trim(),
-                  from_email_sender: emailSettings.sender,
                 },
               }),
             });

@@ -14,9 +14,9 @@ The CV, phone number and email are public. The hosted contact form sends message
 
 The page sends a JSON request to EmailJS without leaving the portfolio. It clears the fields after EmailJS accepts the message. If the request fails, the visitor can retry or open a prefilled draft in their mail app. The browser console includes the delivery error for troubleshooting.
 
-- Edit `emailSettings` under `SITE SETTINGS` to change the service, template, public key or sender. Only use the EmailJS public key in the page.
-- Keep the visible email address and its `mailto:` link in sync. The form sends the visible address as `to_email`. Check the template's **To Email** field in EmailJS. A fixed address there overrides the value sent by the form.
-- Set **Reply To** to `{{from_email}}`. The other template fields are `from_name`, `subject`, `message` and `from_email_sender`.
+- Edit `emailSettings` under `SITE SETTINGS` to change the service, template or public key. Keep private keys and passwords out of the page.
+- Set **To Email** directly in the [Portfolio Contact template](https://dashboard.emailjs.com/admin/templates/erbujmg/content). Keep the visible address and `mailto:` link in sync with that inbox. Use the connected service's default sender.
+- Set **Reply To** to `{{from_email}}` so replies go to the visitor. The template also receives `from_name`, `subject` and `message`.
 - If the EmailJS account limits allowed origins, include `https://baher1088.github.io`. After configuration changes, send one test from the published page and check the intended inbox.
 
 ## Customize
