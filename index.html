@@ -2962,7 +2962,7 @@
             <code class="indent">sleep: <b>undefined</b></code>
             <span class="build-note" id="sleepNote">
               <svg viewBox="0 0 64 35"><path d="M61 28Q26 40 5 5M5 20 4 4 19 8" /></svg>
-              we don’t talk about this.
+              <span></span>
             </span>
           </li>
           <li class="missing">
@@ -2981,7 +2981,7 @@
         <div class="build-log">
           <svg class="build-tick" viewBox="0 0 24 24"><path pathLength="1" d="m3 12 6 6L21 5" /></svg>
           <span id="buildMessage">Initializing developer environment...</span>
-          <span class="build-note" id="successNote">Nobody saw that.</span>
+          <span class="build-note" id="successNote"></span>
         </div>
       </div>
     </div>
@@ -3220,18 +3220,108 @@
           play(find('#skipIntro'), { opacity: [1, 0] }, 160);
         }
 
-        // Stop at 96% if the fonts, first layout or portrait are still pending.
-        const jokes = ['Centering a div...', 'Works on my machine...', 'Turning coffee into code...', 'Removing console.log()...'];
-        const firstJoke = Math.floor(Math.random() * jokes.length);
+        // Start each tab at a random point, then advance once per intro. Each
+        // list cycles independently, so every line changes even at wraparound.
+        function nextJokeTurn() {
+          const key = 'baher.compiler.turn';
+          const start = Math.floor(Math.random() * 1000000);
+          try {
+            const saved = Number(sessionStorage.getItem(key));
+            const turn = Number.isSafeInteger(saved) && saved > 0 ? saved : start;
+            sessionStorage.setItem(key, String(turn + 1));
+            return turn;
+          } catch {
+            // Some browsers block storage for local files. Reloads still share
+            // their history entry, so keep the counter there when possible.
+            try {
+              const turn = history.state?.[key] ?? start;
+              history.replaceState({ ...history.state, [key]: turn + 1 }, '');
+              return turn;
+            } catch {
+              return start;
+            }
+          }
+        }
+        const turn = nextJokeTurn();
+        const pick = (lines) => lines[turn % lines.length];
+        const opening = pick([
+          'Centering a div... again.',
+          'Asking git blame. Oh, it was me.',
+          'Giving z-index one more 9...',
+          'Turning coffee into code...',
+          'Renaming final_v7 to final_v8...',
+          'Waiting for CSS to apologize...',
+          'Naming a variable. Send help.',
+          'Checking for tabs. Found spaces.',
+          'Removing console.log("here")...',
+          'Teaching TypeScript to trust me...',
+          'Moving that button back 1px...',
+          'Works on my machine...',
+          'Asking the rubber duck for hints...',
+          'Postponing a TODO from 2021...',
+          'Convincing Safari it’s a button...',
+          'Writing a quick 47-line fix...',
+          'Adding a test for the test...',
+          'Counting all 3,812 dependencies...',
+          'Saving before I save again...',
+        ]);
+        find('#sleepNote span').textContent = pick([
+          'we don’t talk about this.',
+          'optional dependency.',
+          'blocked by coffee.',
+          'scheduled for v2.',
+          'still in the backlog.',
+          'npm install pillow',
+          'out of scope.',
+          'promise pending...',
+          'try again tonight.',
+          'missing since launch.',
+          'deprecated at 2 AM.',
+        ]);
+        const recovery = pick([
+          'Pretending it worked first try...',
+          'Putting the run in runtime.',
+          'Dragging it back into scope...',
+          'Syntax under arrest.',
+          'Catching exceptions by hand...',
+          'So that’s a race condition.',
+          'Nice try, Houdini.',
+          'Closing the case. Literally.',
+          'No escaping this closure.',
+          'One runaway process stopped.',
+          'Found a bug with legs.',
+          'That’s enough cardio for today.',
+          'Reuniting the curly braces...',
+        ]);
+        find('#successNote').textContent = pick([
+          'Nobody saw that.',
+          'Ship it quick!',
+          'Act natural.',
+          'Totally planned.',
+          'It’s a feature.',
+          'Don’t tell Git.',
+          'It passed?!',
+          'As designed.',
+          'Nailed it. Ish.',
+        ]);
+        const waiting = [
+          'Downloading more patience...',
+          'Waiting on one last Promise...',
+          'Reheating the coffee...',
+          'Asking the cache to remember...',
+          'Loading the loading screen...',
+          'Watching the progress bar too...',
+          'Polishing the last four percent...',
+        ];
         const cues = [
           [140, () => command.classList.remove('starting')],
-          [540, () => log(jokes[firstJoke])],
+          [540, () => log(opening)],
           [1090, () => writeNote('#sleepNote', 0, 780)],
           [chaseAt, chase],
           // The cursor catches the brace at the 63% keyframe in both tracks.
           [chaseAt + chaseDuration * 0.63, () => {
             build.classList.add('pulling');
-            log('Pretending it worked first try...');
+            log(recovery);
           }],
           [restoredAt, () => build.classList.remove('chasing', 'pulling')],
           [successAt, success],
@@ -3245,14 +3335,16 @@
         ];
         const stops = [[0, 0], [490, 12], [730, 34], [1100, 56], [chaseAt, 78], [restoredAt, 78],
           [restoredAt + 120, 84], [waitAt, 96], [successAt, 100]];
-        let start, held = 0, nextJoke = waitAt + 500, joke = firstJoke, last = -1;
+        // Stop at 96% if the fonts, first layout or portrait are still pending.
+        // At most three extras fit before the timeout. Give each run a fresh set.
+        let start, held = 0, nextJoke = waitAt + 500, joke = turn * 3, last = -1;
         function tick(now) {
           start ??= now;
           const elapsed = now - start;
           if (!ready && elapsed >= waitAt) {
             held = elapsed - waitAt;
             if (elapsed > nextJoke) {
-              log(jokes[++joke % jokes.length]);
+              log(waiting[joke++ % waiting.length]);
               nextJoke = elapsed + 1300;
             }
           }
