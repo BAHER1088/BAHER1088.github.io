@@ -1527,14 +1527,27 @@
       .contact-form {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: clamp(16px, 2.55svh, 28px) clamp(14px, 1.5vw, 26px);
+        align-items: start;
+        gap: clamp(8px, 1.2svh, 14px) clamp(14px, 1.5vw, 26px);
         min-width: 0;
       }
-      .contact-form label {
+      .form-field {
         display: grid;
-        gap: 0.5em;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .form-field label {
+        margin-bottom: 0.5em;
         font-size: clamp(15px, 1.15vw, 20px);
         font-weight: 650;
+      }
+      /* Leave room for feedback so the next field stays put on blur. */
+      .field-error {
+        min-height: 1.3em;
+        margin-top: 4px;
+        color: #ffdbcc;
+        font-size: clamp(14px, 1vw, 17px);
+        font-weight: 500;
+        line-height: 1.3;
       }
       .contact-form .wide {
         grid-column: 1/-1;
@@ -1575,7 +1588,7 @@
         outline: 1px solid var(--lime);
         background: #082a2080;
       }
-      .contact-form label:focus-within {
+      .form-field:focus-within label {
         color: var(--lime);
       }
       /* Share the control's grid cell so the beam follows a resized message box. */
@@ -1584,7 +1597,7 @@
       }
       @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
         @supports (offset-path: inset(1px round 3px)) and (mask-composite: exclude) {
-          .contact-form label > :is(input, textarea, .field-beam) {
+          .form-field > :is(input, textarea, .field-beam) {
             grid-area: 2 / 1;
           }
           .contact-form :is(input, textarea):focus {
@@ -1630,6 +1643,9 @@
             to { offset-distance: 100%; }
           }
         }
+      }
+      .contact-form :is(input, textarea)[aria-invalid="true"] {
+        border-color: #ffb69e;
       }
       .form-actions {
         display: flex;
@@ -2036,7 +2052,6 @@
         }
         .contact-form {
           grid-template-columns: minmax(0, 1fr);
-          row-gap: 18px;
         }
         .form-actions {
           flex-direction: column;
@@ -3457,10 +3472,11 @@
               action="https://api.emailjs.com/api/v1.0/email/send"
               method="post">
               <input type="text" name="website" autocomplete="off" tabindex="-1" hidden />
-              <label for="contact-name">
-                Name
+              <div class="form-field">
+                <label for="contact-name">Name</label>
                 <input
                   id="contact-name"
+                  aria-describedby="contact-name-error"
                   name="name"
                   type="text"
                   autocomplete="name"
@@ -3469,24 +3485,29 @@
                   required
                 />
                 <span class="field-beam" aria-hidden="true"></span>
-              </label>
-              <label for="contact-email">
-                Email
+                <small class="field-error" id="contact-name-error" aria-live="polite"></small>
+              </div>
+              <div class="form-field">
+                <label for="contact-email">Email</label>
                 <input
                   id="contact-email"
+                  aria-describedby="contact-email-error"
                   name="email"
                   type="email"
+                  pattern=".+@.+\..+"
                   autocomplete="email"
                   placeholder="you@company.com"
                   maxlength="254"
                   required
                 />
                 <span class="field-beam" aria-hidden="true"></span>
-              </label>
-              <label class="wide" for="contact-subject">
-                Subject
+                <small class="field-error" id="contact-email-error" aria-live="polite"></small>
+              </div>
+              <div class="form-field wide">
+                <label for="contact-subject">Subject</label>
                 <input
                   id="contact-subject"
+                  aria-describedby="contact-subject-error"
                   name="subject"
                   type="text"
                   placeholder="What’s this about?"
@@ -3494,23 +3515,26 @@
                   required
                 />
                 <span class="field-beam" aria-hidden="true"></span>
-              </label>
-              <label class="wide" for="contact-message">
-                Message
+                <small class="field-error" id="contact-subject-error" aria-live="polite"></small>
+              </div>
+              <div class="form-field wide">
+                <label for="contact-message">Message</label>
                 <textarea
                   id="contact-message"
+                  aria-describedby="contact-message-error"
                   name="message"
                   rows="4"
                   placeholder="Tell me about the role or project…"
                   maxlength="3000"
                   required></textarea>
                 <span class="field-beam" aria-hidden="true"></span>
-              </label>
+                <small class="field-error" id="contact-message-error" aria-live="polite"></small>
+              </div>
               <div class="form-actions wide">
                 <button class="ink-link" type="submit" aria-describedby="formNote" disabled>
                   <span>Send message</span> <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
                 </button>
-                <small id="formNote" role="status" aria-atomic="true">Use the email link if JavaScript is off.</small>
+                <small id="formNote" role="status" aria-atomic="true" tabindex="-1">Use the email link if JavaScript is off.</small>
               </div>
             </form>
           </div>
@@ -4452,11 +4476,35 @@
         const note = $('formNote');
         const local = location.protocol === 'file:';
         const hint = local ? 'Finish sending in your email app.' : 'All fields are required.';
+        const requiredMessages = {
+          name: 'Enter your name.',
+          email: 'Enter your email address.',
+          subject: 'Enter a subject.',
+          message: 'Write a message.',
+        };
         let sending = false;
         let statusTimer;
 
-        function updateButton() {
-          submit.disabled = sending || inputs.some((field) => !field.validity.valid || !field.value.trim());
+        function setFieldError(field, message) {
+          const error = $(field.getAttribute('aria-describedby'));
+          if (error.textContent !== message) error.textContent = message;
+          if (message) field.setAttribute('aria-invalid', 'true');
+          else field.removeAttribute('aria-invalid');
+        }
+
+        function validateField(field) {
+          let message = '';
+          if (!field.value.trim()) {
+            message = requiredMessages[field.name];
+          } else if (field.type === 'email' && (field.validity.typeMismatch || field.validity.patternMismatch)) {
+            message = 'Use an email like a@b.com.';
+          } else if (field.maxLength >= 0 && field.value.length > field.maxLength) {
+            message = 'Use at most ' + field.maxLength + ' characters.';
+          } else if (!field.validity.valid) {
+            message = field.validationMessage;
+          }
+          setFieldError(field, message);
+          return !message;
         }
 
         function showStatus(state = 'idle', text = hint) {
@@ -4471,21 +4519,32 @@
           form.setAttribute('aria-busy', String(busy));
           label.textContent = busy ? 'Sending…' : 'Send message';
           inputs.forEach((field) => (field.readOnly = busy));
-          updateButton();
+          submit.disabled = busy;
         }
 
         showStatus();
-        updateButton();
-        window.addEventListener('pageshow', updateButton);
-        form.addEventListener('input', () => {
-          if (!sending && note.dataset.state !== 'idle') showStatus();
-          updateButton();
+        // Use inline feedback instead of browser popups once the form is ready.
+        form.noValidate = true;
+        submit.disabled = false;
+        inputs.forEach((field) => {
+          field.addEventListener('blur', () => validateField(field));
+          field.addEventListener('input', () => {
+            if (!sending && note.dataset.state !== 'idle') showStatus();
+            if (field.hasAttribute('aria-invalid')) validateField(field);
+          });
         });
-        form.addEventListener('change', updateButton);
+        form.addEventListener('reset', () => {
+          inputs.forEach((field) => setFieldError(field, ''));
+        });
         form.addEventListener('submit', async (event) => {
           event.preventDefault();
-          updateButton();
-          if (submit.disabled || fields.website.value) return;
+          if (sending || fields.website.value) return;
+          const invalid = inputs.filter((field) => !validateField(field));
+          if (invalid.length) {
+            if (note.dataset.state !== 'idle') showStatus();
+            invalid[0].focus();
+            return;
+          }
 
           const name = fields.namedItem('name').value.trim();
           const email = fields.email.value.trim();
@@ -4528,8 +4587,10 @@
               const reason = (await response.text()).slice(0, 220);
               throw new Error('EmailJS ' + response.status + ' — ' + reason);
             }
-            form.reset();
             showStatus('success', 'Message sent. Thanks for getting in touch!');
+            // Enter can leave the cursor in a field. Move it before clearing the form.
+            if (inputs.includes(document.activeElement)) note.focus();
+            form.reset();
           } catch (error) {
             // Never send a second copy automatically. The visitor can use their own mail app.
             console.error('Contact form:', error.message);
