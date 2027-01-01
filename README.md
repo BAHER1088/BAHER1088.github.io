@@ -12,7 +12,7 @@ The CV, phone number and email are public. The hosted contact form sends message
 
 ## Contact form
 
-The page sends a JSON request to EmailJS without leaving the portfolio. It clears the fields after EmailJS accepts the message and keeps them available if the request fails.
+The page sends a JSON request to EmailJS without leaving the portfolio. It clears the fields after EmailJS accepts the message. If the request fails, the visitor can retry or open a prefilled draft in their mail app. The browser console includes the delivery error for troubleshooting.
 
 - Edit `emailSettings` under `SITE SETTINGS` to change the service, template, public key or sender. Only use the EmailJS public key in the page.
 - Keep the visible email address and its `mailto:` link in sync. The form sends the visible address as `to_email`. Check the template's **To Email** field in EmailJS. A fixed address there overrides the value sent by the form.

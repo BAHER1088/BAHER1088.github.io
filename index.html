@@ -1561,6 +1561,13 @@
       .form-actions small[data-state="error"] {
         color: #ffdbcc;
       }
+      .form-actions small a {
+        display: inline-block;
+        color: var(--lime);
+        font-weight: 650;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
       .feedback {
         position: absolute;
         bottom: 110%;
@@ -3593,14 +3600,14 @@
           const email = fields.email.value.trim();
           const subject = fields.subject.value.trim();
           const message = fields.message.value.trim();
+          const draft =
+            $('email').href +
+            '?subject=' +
+            encodeURIComponent('Portfolio enquiry — ' + subject) +
+            '&body=' +
+            encodeURIComponent(message + '\n\n' + name + '\n' + email);
           if (local) {
-            const body = message + '\n\n' + name + '\n' + email;
-            location.href =
-              $('email').href +
-              '?subject=' +
-              encodeURIComponent('Portfolio enquiry — ' + subject) +
-              '&body=' +
-              encodeURIComponent(body);
+            location.href = draft;
             return;
           }
 
@@ -3628,11 +3635,20 @@
                 },
               }),
             });
-            if (!response.ok) throw new Error('EmailJS request failed');
+            if (!response.ok) {
+              const reason = (await response.text()).slice(0, 220);
+              throw new Error('EmailJS ' + response.status + ' — ' + reason);
+            }
             form.reset();
             showStatus('success', 'Message sent. Thanks for getting in touch!');
-          } catch {
-            showStatus('error', 'Delivery unconfirmed. Try again or use the email link.');
+          } catch (error) {
+            // Never send a second copy automatically. The visitor can use their own mail app.
+            console.error('Contact form:', error.message);
+            showStatus('error', 'Delivery unconfirmed. ');
+            const link = document.createElement('a');
+            link.href = draft;
+            link.textContent = 'Open email draft';
+            note.append(link);
           } finally {
             clearTimeout(timeout);
             setSending(false);
