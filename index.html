@@ -1683,11 +1683,35 @@
         gap: 1.25em;
       }
       .form-actions .ink-link {
+        display: inline-grid;
         margin: 0;
         color: var(--dark);
         min-width: min(11.25em, 100%);
         min-height: 48px;
+        transition: transform 0.23s, box-shadow 0.23s, background-color 0.2s;
+      }
+      /* Stack the labels so the button stays the same size during a change. */
+      .form-actions [data-view] {
+        grid-area: 1 / 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         gap: 0.95em;
+      }
+      .form-actions [data-view][aria-hidden="true"] {
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-0.6em);
+      }
+      .form-actions [data-view="idle"][aria-hidden="true"] {
+        transform: translateY(0.6em);
+      }
+      /* Only animate the return. A retry should show the spinner immediately. */
+      .ink-link[data-state="idle"] [data-view][aria-hidden="true"] {
+        transition: opacity 150ms ease-in, transform 180ms ease-in, visibility 0s 180ms;
+      }
+      .ink-link[data-state="idle"] [data-view="idle"] {
+        transition: opacity 210ms ease-out 110ms, transform 300ms var(--ease) 100ms;
       }
       .form-actions .ink-link:disabled {
         background: #b5ce9e;
@@ -1698,41 +1722,44 @@
       .contact-form[aria-busy="true"] .ink-link {
         cursor: wait;
       }
-      /* Keep all three icons in the same space as the button changes state. */
-      .send-icon g,
-      .ink-link:is([data-state="sending"], [data-state="success"]) .send-icon use {
-        display: none;
-      }
       .ink-link[data-state="sending"] .send-spinner {
-        display: block;
-        transform-origin: center;
         animation: sendSpin 750ms linear infinite;
       }
-      .ink-link[data-state="success"] {
+      .ink-link[data-state="error"] {
+        background-color: #ff5962;
+        --send-pulse: #ff596280;
+      }
+      .ink-link:is([data-state="success"], [data-state="error"]) {
         animation: sendPulse 650ms ease-out;
       }
-      .ink-link[data-state="success"] .send-confirmation {
-        display: block;
-        transform-origin: center;
+      .ink-link[data-state="success"] .send-confirmation,
+      .ink-link[data-state="error"] .send-failure {
         animation: sendPop 440ms ease-out;
       }
-      .ink-link[data-state="success"] .send-confirmation path {
+      .ink-link[data-state="success"] .send-confirmation path,
+      .ink-link[data-state="error"] .send-failure path {
         stroke-dasharray: 1;
-        animation: drawCheck 300ms 100ms ease-out backwards;
+        animation: drawMark 300ms 100ms ease-out backwards;
+      }
+      .ink-link[data-state="error"] .send-failure path {
+        animation-duration: 170ms;
+      }
+      .ink-link[data-state="error"] .send-failure path + path {
+        animation-delay: 240ms;
       }
       @keyframes sendSpin {
         to { transform: rotate(1turn); }
       }
       @keyframes sendPulse {
-        from { box-shadow: 0 0 0 0 #ddff7280; }
-        to { box-shadow: 0 0 0 10px #ddff7200; }
+        from { box-shadow: 0 0 0 0 var(--send-pulse, #ddff7280); }
+        to { box-shadow: 0 0 0 10px transparent; }
       }
       @keyframes sendPop {
         from { transform: scale(0.55); }
         55% { transform: scale(1.1); }
         to { transform: scale(1); }
       }
-      @keyframes drawCheck {
+      @keyframes drawMark {
         from { stroke-dashoffset: 1; }
         to { stroke-dashoffset: 0; }
       }
@@ -3601,18 +3628,31 @@
               </div>
               <div class="form-actions wide">
                 <button class="ink-link" type="submit" aria-describedby="formNote" disabled>
-                  <span>Send message</span>
-                  <svg class="icon send-icon" viewBox="0 0 24 24" aria-hidden="true">
-                    <use href="#arrow" />
-                    <g class="send-spinner">
+                  <span data-view="idle">
+                    Send message <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
+                  </span>
+                  <span data-view="sending" aria-hidden="true">
+                    Sending…
+                    <svg class="icon send-spinner" viewBox="0 0 24 24" aria-hidden="true">
                       <circle cx="12" cy="12" r="9.5" opacity=".22" />
                       <circle cx="12" cy="12" r="9.5" stroke-dasharray="21 39" />
-                    </g>
-                    <g class="send-confirmation">
+                    </svg>
+                  </span>
+                  <span data-view="success" aria-hidden="true">
+                    Sent
+                    <svg class="icon send-confirmation" viewBox="0 0 24 24" aria-hidden="true">
                       <circle cx="12" cy="12" r="9.5" />
                       <path d="m7.5 12 3 3 6-6" pathLength="1" stroke-width="2.2" />
-                    </g>
-                  </svg>
+                    </svg>
+                  </span>
+                  <span data-view="error" aria-hidden="true">
+                    Try again
+                    <svg class="icon send-failure" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9.5" />
+                      <path d="m8.5 8.5 7 7" pathLength="1" stroke-width="2.2" />
+                      <path d="m15.5 8.5-7 7" pathLength="1" stroke-width="2.2" />
+                    </svg>
+                  </span>
                 </button>
                 <small id="formNote" role="status" aria-atomic="true" tabindex="-1">Use the email link if JavaScript is off.</small>
               </div>
@@ -4552,8 +4592,7 @@
         const fields = form.elements;
         const inputs = [...form.querySelectorAll('[required]')];
         const submit = form.querySelector('button[type="submit"]');
-        const label = submit.querySelector('span');
-        const defaultLabel = label.textContent;
+        const buttonViews = submit.querySelectorAll('[data-view]');
         const note = $('formNote');
         const local = location.protocol === 'file:';
         const hint = local ? 'Finish sending in your email app.' : 'All fields are required.';
@@ -4596,7 +4635,7 @@
         function showStatus(state = 'idle', text = hint) {
           clearTimeout(statusTimer);
           submit.dataset.state = state;
-          label.textContent = state === 'sending' ? 'Sending…' : state === 'success' ? 'Sent' : defaultLabel;
+          buttonViews.forEach((view) => view.setAttribute('aria-hidden', String(view.dataset.view !== state)));
           note.dataset.state = state;
           note.textContent = text;
           if (state === 'success') statusTimer = setTimeout(showStatus, 4000);
