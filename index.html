@@ -1685,6 +1685,7 @@
       .form-actions .ink-link {
         margin: 0;
         color: var(--dark);
+        min-width: min(11.25em, 100%);
         min-height: 48px;
         gap: 0.95em;
       }
@@ -1696,6 +1697,44 @@
       }
       .contact-form[aria-busy="true"] .ink-link {
         cursor: wait;
+      }
+      /* Keep all three icons in the same space as the button changes state. */
+      .send-icon g,
+      .ink-link:is([data-state="sending"], [data-state="success"]) .send-icon use {
+        display: none;
+      }
+      .ink-link[data-state="sending"] .send-spinner {
+        display: block;
+        transform-origin: center;
+        animation: sendSpin 750ms linear infinite;
+      }
+      .ink-link[data-state="success"] {
+        animation: sendPulse 650ms ease-out;
+      }
+      .ink-link[data-state="success"] .send-confirmation {
+        display: block;
+        transform-origin: center;
+        animation: sendPop 440ms ease-out;
+      }
+      .ink-link[data-state="success"] .send-confirmation path {
+        stroke-dasharray: 1;
+        animation: drawCheck 300ms 100ms ease-out backwards;
+      }
+      @keyframes sendSpin {
+        to { transform: rotate(1turn); }
+      }
+      @keyframes sendPulse {
+        from { box-shadow: 0 0 0 0 #ddff7280; }
+        to { box-shadow: 0 0 0 10px #ddff7200; }
+      }
+      @keyframes sendPop {
+        from { transform: scale(0.55); }
+        55% { transform: scale(1.1); }
+        to { transform: scale(1); }
+      }
+      @keyframes drawCheck {
+        from { stroke-dashoffset: 1; }
+        to { stroke-dashoffset: 0; }
       }
       .form-actions small {
         color: #cde0d5;
@@ -3562,7 +3601,18 @@
               </div>
               <div class="form-actions wide">
                 <button class="ink-link" type="submit" aria-describedby="formNote" disabled>
-                  <span>Send message</span> <svg class="icon" aria-hidden="true"><use href="#arrow" /></svg>
+                  <span>Send message</span>
+                  <svg class="icon send-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <use href="#arrow" />
+                    <g class="send-spinner">
+                      <circle cx="12" cy="12" r="9.5" opacity=".22" />
+                      <circle cx="12" cy="12" r="9.5" stroke-dasharray="21 39" />
+                    </g>
+                    <g class="send-confirmation">
+                      <circle cx="12" cy="12" r="9.5" />
+                      <path d="m7.5 12 3 3 6-6" pathLength="1" stroke-width="2.2" />
+                    </g>
+                  </svg>
                 </button>
                 <small id="formNote" role="status" aria-atomic="true" tabindex="-1">Use the email link if JavaScript is off.</small>
               </div>
@@ -4503,6 +4553,7 @@
         const inputs = [...form.querySelectorAll('[required]')];
         const submit = form.querySelector('button[type="submit"]');
         const label = submit.querySelector('span');
+        const defaultLabel = label.textContent;
         const note = $('formNote');
         const local = location.protocol === 'file:';
         const hint = local ? 'Finish sending in your email app.' : 'All fields are required.';
@@ -4544,6 +4595,8 @@
 
         function showStatus(state = 'idle', text = hint) {
           clearTimeout(statusTimer);
+          submit.dataset.state = state;
+          label.textContent = state === 'sending' ? 'Sending…' : state === 'success' ? 'Sent' : defaultLabel;
           note.dataset.state = state;
           note.textContent = text;
           if (state === 'success') statusTimer = setTimeout(showStatus, 4000);
@@ -4552,7 +4605,6 @@
         function setSending(busy) {
           sending = busy;
           form.setAttribute('aria-busy', String(busy));
-          label.textContent = busy ? 'Sending…' : 'Send message';
           inputs.forEach((field) => (field.readOnly = busy));
           submit.disabled = busy;
         }
