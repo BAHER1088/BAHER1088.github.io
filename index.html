@@ -2718,12 +2718,12 @@
         color: var(--lime);
       }
       #buildMessage { white-space: normal; }
-      .chasing .build-log,
-      .chasing .build-log:before,
+      .chasing:not(.pulling) .build-log,
+      .chasing:not(.pulling) .build-log:before,
       .chasing output {
         color: var(--peach);
       }
-      .chasing .build-log:before { content: '×'; }
+      .chasing:not(.pulling) .build-log:before { content: '×'; }
       .chasing .build-track i { background: var(--peach); }
       .built .build-log:before { content: none; }
       .built .build-log { color: var(--lime); }
@@ -3045,10 +3045,19 @@
           return [...screen.querySelectorAll(selector)];
         }
 
+        // Keep the opening command and logo flight quick. Give the jokes and
+        // chase the extra time, sharing one timeline with the progress bar.
+        const chaseAt = 1750;
+        const chaseDuration = 1300;
+        const restoredAt = chaseAt + chaseDuration;
+        const waitAt = restoredAt + 270;
+        const successAt = waitAt + 130;
+        const assembleAt = successAt + 700;
+
         // Short intervals stand in for autocomplete. Move the cursor by whole
         // characters and measure each new row after responsive styles are applied.
         const lines = findAll('.build-code code');
-        const starts = [490, 604, 700, 794, 870, 956, 1040, 1185, 1240];
+        const starts = [490, 604, 700, 794, 870, 956, 1040, 1185, 1350];
         let rowIndex = -1, columns, lineWidth, lineY;
         function typeSource(t) {
           while (t >= starts[rowIndex + 1]) {
@@ -3059,7 +3068,7 @@
             line.style.visibility = 'visible';
           }
           const begin = starts[rowIndex];
-          const stop = (starts[rowIndex + 1] || 1400) - (rowIndex === 6 ? 60 : 16);
+          const stop = (starts[rowIndex + 1] || chaseAt - 180) - (rowIndex === 6 ? 60 : 16);
           const column = Math.floor(columns * Math.min(1, (t - begin) / (stop - begin)));
           cursorEnd = translate(column / columns * lineWidth, lineY);
           caret.style.transform = cursorEnd;
@@ -3076,7 +3085,7 @@
           play(note, { clipPath: ['inset(-150% 110% -80% -60%)', 'inset(-150% -60% -80% -60%)'] }, 180, delay);
           play(note, [
             { opacity: 0 }, { opacity: 1, offset: 0.08 },
-            { opacity: 1, offset: 0.87 }, { opacity: 0 },
+            { opacity: 1, offset: 0.92 }, { opacity: 0 },
           ], duration, delay, 'linear');
         }
 
@@ -3095,6 +3104,7 @@
           }));
           build.classList.replace('typing', 'chasing');
           log("error TS1005: '}' expected.");
+          writeNote('#catchNote', 90, chaseDuration - 60);
           play(build, { translate: ['0', '-5px', '4px', '-2px', '0'] }, 175, 0, 'linear');
           play(find('#runner'), run([
             [0, 0, 0, 0, 1], [.09, -.017, -.08, -18, 1.3],
@@ -3103,7 +3113,7 @@
             [.56, .94, .22, 17, 1.8], [.63, 1, 0, -14, 1.75],
             [.69, .97, .06, 15, 1.55], [.8, .57, .21, -17, 1.7],
             [.93, 0, 0, 10, 1.35], [.97, -.01, .09, -8, 1.12], [1, 0, 0, 0, 1],
-          ], 0), 900, 0, 'linear');
+          ], 0), chaseDuration, 0, 'linear');
           play(caret, [
             { transform: cursorEnd, offset: 0 },
             { transform: cursorEnd + ' rotate(-18deg) scale(1.25)', offset: .19 },
@@ -3114,7 +3124,7 @@
               [.8, .57 - grip, .16, -15, 1.55], [.93, -grip, 0, -10, 1.35],
             ], trackY),
             { transform: cursorEnd, offset: 1 },
-          ], 900, 0, 'linear');
+          ], chaseDuration, 0, 'linear');
         }
 
         function log(text) {
@@ -3128,9 +3138,9 @@
           log('Build successful.');
           play(find('.build-tick path'), { strokeDasharray: [1, 1], strokeDashoffset: [1, 0] }, 155);
           play(find('.build-tick'), { scale: [0.6, 1.24, 1] }, 200);
-          writeNote('#successNote', 15, 460);
+          writeNote('#successNote', 15, assembleAt - successAt + 100);
           command.querySelector('span').textContent = 'baher.launch();';
-          play(command, { color: ['var(--lime)', 'var(--paper)'], translate: ['0 0', '0 4px', '0 0'] }, 170, 130);
+          play(command, { color: ['var(--lime)', 'var(--paper)'], translate: ['0 0', '0 4px', '0 0'] }, 170, assembleAt - successAt - 160);
         }
 
         // Fly the real navigation letters out of the source, then return the logo
@@ -3173,38 +3183,39 @@
         }
 
         // Stop at 96% if the fonts, first layout or portrait are still pending.
-        const jokes = ['Centering a div...', 'Checking if it works on my machine...', 'Converting coffee into JavaScript...'];
+        const jokes = ['Centering a div...', 'Works on my machine...', 'Turning coffee into code...', 'Removing console.log()...'];
         const firstJoke = Math.floor(Math.random() * jokes.length);
         const cues = [
           [140, () => command.classList.remove('starting')],
-          [760, () => log(jokes[firstJoke])],
-          [1400, chase],
-          [1970, () => build.classList.add('pulling')],
-          [2300, () => { build.classList.remove('chasing', 'pulling'); log('✓ Restoring missing bracket...'); }],
-          [2370, () => log('✓ Compiling components...')],
-          [2440, () => log('✓ Connecting frontend and backend...')],
-          [2510, () => log('✓ Removing console.log()...')],
-          [2580, () => log('✓ Pretending everything worked first try...')],
-          [2660, success],
-          [2940, assemble],
-          [3145, () => {
+          [540, () => log(jokes[firstJoke])],
+          [1090, () => writeNote('#sleepNote', 0, 780)],
+          [chaseAt, chase],
+          // The cursor catches the brace at the 63% keyframe in both tracks.
+          [chaseAt + chaseDuration * 0.63, () => {
+            build.classList.add('pulling');
+            log('Pretending it worked first try...');
+          }],
+          [restoredAt, () => build.classList.remove('chasing', 'pulling')],
+          [successAt, success],
+          [assembleAt, assemble],
+          [assembleAt + 205, () => {
             screen.inert = true;
             reveal();
             play(screen, { opacity: [1, 0] }, 355);
           }],
-          [3500, finish],
+          [assembleAt + 560, finish],
         ];
-        const stops = [[0, 0], [490, 12], [730, 34], [1100, 56], [1400, 78], [2300, 78],
-          [2400, 84], [2520, 96], [2660, 100]];
-        let start, held = 0, nextJoke = 2850, joke = firstJoke, last = -1;
+        const stops = [[0, 0], [490, 12], [730, 34], [1100, 56], [chaseAt, 78], [restoredAt, 78],
+          [restoredAt + 120, 84], [waitAt, 96], [successAt, 100]];
+        let start, held = 0, nextJoke = waitAt + 500, joke = firstJoke, last = -1;
         function tick(now) {
           start ??= now;
           const elapsed = now - start;
-          if (!ready && elapsed >= 2520) {
-            held = elapsed - 2520;
+          if (!ready && elapsed >= waitAt) {
+            held = elapsed - waitAt;
             if (elapsed > nextJoke) {
               log(jokes[++joke % jokes.length]);
-              nextJoke = elapsed + 1100;
+              nextJoke = elapsed + 1300;
             }
           }
           const t = elapsed - held;
@@ -3224,8 +3235,6 @@
         typeCommand();
         play(caret, { opacity: [0, 1] }, 20, starts[0]);
         play(find('.build-cup'), { opacity: [0, 1], scale: [0.45, 1.15, 1] }, 170, 1010);
-        writeNote('#sleepNote', 1090, 435);
-        writeNote('#catchNote', 1510, 805);
         frame = requestAnimationFrame(tick);
       })();
     </script>
