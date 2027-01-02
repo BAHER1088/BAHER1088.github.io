@@ -1,56 +1,38 @@
-# Baher Hossam · Portfolio
+# Baher Hossam · Developer portfolio
 
-Open [index.html](index.html) in a browser to preview the portfolio. The page includes its own fonts, images, videos and CV. It runs without a build step.
+[Visit the portfolio](https://baherhossam1.github.io/) · [Browse the projects](https://baherhossam1.github.io/#projects) · [Get in touch](https://baherhossam1.github.io/#contact)
 
-## Publish
+A single HTML page takes visitors from a portrait to a gallery of five projects. Each entry pairs a short account of the work with screenshots and a link to the code. The rest of the page covers skills, teaching, education and contact options.
 
-GitHub Pages publishes the root of `main` at [baher1088.github.io](https://baher1088.github.io/). Push changes to `index.html` on that branch to update the live site. The Pages build uses [`_config.yml`](_config.yml) to exclude this guide and the media tool.
+![Portfolio landing page with the developer introduction](docs/screenshots/01-introduction.webp)
 
-For a different static host, upload **only `index.html`**. Keep the filename lowercase. The page works at a domain root or in a subfolder.
+## Explore the gallery
 
-The CV, phone number and email are public. The hosted contact form sends messages through [EmailJS](https://www.emailjs.com/docs/rest-api/send/). Opening the file directly on your computer creates an email draft instead.
+Use **Projects** to enter the gallery, then move between projects with the arrow controls. Open a preview to inspect the interface. The developer pass flips over to reveal a set of interactive badges.
 
-## Contact form
+![The EVE project with its technology list, preview and source link](docs/screenshots/02-projects.webp)
 
-The page sends a JSON request to EmailJS without leaving the portfolio. It clears the fields after EmailJS accepts the message. If the request fails, the visitor can retry or open a prefilled draft in their mail app. The browser console includes the delivery error for troubleshooting.
+## Preview and edit
 
-- Edit `emailSettings` under `SITE SETTINGS` to change the service, template or public key. Keep private keys and passwords out of the page.
-- Set **To Email** directly in the [Portfolio Contact template](https://dashboard.emailjs.com/admin/templates/erbujmg/content). Keep the visible address and `mailto:` link in sync with that inbox. Use the connected service's default sender.
-- Set **Reply To** to `{{from_email}}` so replies go to the visitor. The template also receives `from_name`, `subject` and `message`.
-- If the EmailJS account limits allowed origins, include `https://baher1088.github.io`. After configuration changes, send one test from the published page and check the intended inbox.
+Open [index.html](index.html) directly, or serve the repository root with `python -m http.server 4200 --bind 127.0.0.1` and visit [localhost](http://127.0.0.1:4200). The page uses HTML, CSS and JavaScript without a build step. Fonts, images, transition clips and the public CV are embedded in the document.
 
-## Customize
-
-Search for these comments in `index.html`. Keep the HTML IDs in place so the navigation and animations can find each section.
-
-| Search for | What to change |
-| --- | --- |
-| `Portfolio editing guide` | Page title, search and sharing descriptions, author and favicon initials |
-| `/* THEME` | Colors, spacing and header height |
-| `HEADER` and `INTRO` | Logo, name, role, developer pass, city and social links |
-| `ABOUT` and `EXPERIENCE` | Biography, skills, education and expandable roles |
-| `CONTACT` | Visible email, mailto link, phone number and footer links |
-| `// SITE SETTINGS` | EmailJS settings, clock time zone and slideshow speed |
-| `// PROJECTS` | Project order, titles, summaries, technologies, GitHub repositories and screenshots |
-
-To add a project, copy one object in the `projects` array. Give it a repository in `owner/repository` format and at least one screenshot. Each entry in `shots` pairs an embedded file key with a description, such as `['dashboard', 'Monthly sales dashboard']`. The scroll distance and counter update automatically. The `data-project` link in Experience uses zero-based positions, so the fifth project is `4`.
-
-## Change a file
-
-The optional [media tool](tools/media.mjs) uses Node.js 18 or newer and has no package dependencies. Run it from this folder. Save a backup or commit your changes before using `set`, which updates `index.html` in place.
+- **Projects** — Edit the `projects` array. Each entry contains an `owner/repository` path and a list of media keys with descriptions. If you reorder the array, update numeric `data-project` links in the experience section.
+- **Layout** — The theme variables control colors and spacing. Keep section IDs intact so keyboard navigation, scrolling and links to individual sections continue to work.
+- **Media** — [The Node.js utility](tools/media.mjs) reads or replaces the embedded media. Use Node 18 or newer. The commands below list assets and export the portrait to a new local file.
 
 ```sh
 node tools/media.mjs list
-node tools/media.mjs get aboutPortrait original.webp
-node tools/media.mjs set aboutPortrait portrait.webp
-node tools/media.mjs set cv resume.pdf
-node tools/media.mjs set dashboard dashboard.png
+node tools/media.mjs get avatar portrait.jpg
 ```
 
-`get` exports one file and refuses to overwrite an existing file. `set` replaces a key or adds a new screenshot. Match the file extension to its format. Use PNG, JPEG or WebP for images. If you change the CV filename, update both `download` attributes.
+Use `node tools/media.mjs set avatar portrait.jpg` to embed an updated portrait. Review the resulting page before committing. Embedded assets are public.
 
-The hero uses the `studio` portrait, `silhouette` transparency mask, `landing` still and two MP4 clips. The `rewind` clip contains the frames of `dive` in reverse order. Keep the clips aligned in duration and framing. The current camera uses a 1180 × 784 frame with the laptop at x = 140–1148 and y = 71–682. See `layout()` and `cameraCurve` for adjustments.
+## Publish and check
 
-## Before sharing changes
+GitHub Pages serves the root of `main`. [The Pages configuration](_config.yml) excludes the maintenance utility, README and preview directory. For standalone hosting, copy `index.html`.
 
-Check the forward and reverse transition, scroll through every project, open the gallery, expand a role and download the CV. Repeat on a phone. Keep original media and exported files outside the published folder. The three embedded font licenses are included in the page.
+Check the gallery on a desktop and a narrow viewport. Verify all five source links, the CV download and the contact section after updating media. The browser test exercised the project controls and previews without sending a message.
+
+The hosted form uses [EmailJS](https://www.emailjs.com/docs/rest-api/send/). Its template receives `from_name`, `subject` and `message`. If the service restricts origins, allow `https://baherhossam1.github.io`. On a file URL, the page opens a mail draft instead. Keep private credentials out of client code.
+
+Font notices remain in the HTML. Portfolio by [Baher Hossam](https://github.com/baherHossam1).
