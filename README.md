@@ -12,6 +12,10 @@ Use **Projects** to enter the gallery, then move between projects with the arrow
 
 ![The EVE project with its technology list, preview and source link](docs/screenshots/02-projects.webp)
 
+The [BTbank entry](https://github.com/baherHossam1/BTbank) pairs the ATM walkthrough with the original project credits in the repository.
+
+![BTbank shown in the portfolio gallery](docs/screenshots/03-btbank.webp)
+
 ## Preview and edit
 
 Open [index.html](index.html) directly, or serve the repository root with `python -m http.server 4200 --bind 127.0.0.1` and visit [localhost](http://127.0.0.1:4200). The page uses HTML, CSS and JavaScript without a build step. Fonts, images, transition clips and the public CV are embedded in the document.
