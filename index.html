@@ -31,6 +31,157 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23093023'/%3E%3Ctext x='8' y='45' font-size='36' font-family='Arial' font-weight='900' letter-spacing='-3' fill='white'%3EBH%3C/text%3E%3Ccircle cx='56' cy='43' r='4' fill='%23deff65'/%3E%3C/svg%3E"
     />
+    <!-- Install recovery before the much larger inline fonts and media arrive. -->
+    <style>
+      html { background: #0a3426; }
+      #loadNotice,
+      #loadNotice::backdrop {
+        background: var(--pine, #0a3426);
+        opacity: 1;
+        box-shadow: none;
+        backdrop-filter: none;
+      }
+      #loadNotice {
+        box-sizing: border-box;
+        width: min(100%, 490px);
+        max-height: 100%;
+        padding: 24px;
+        border: 0;
+        color: #f6f6ec;
+        font: 500 17px/1.45 'Inter Tight', Arial, sans-serif;
+      }
+      #loadNotice strong { font-size: 34px; font-weight: 900; letter-spacing: -0.057em; }
+      #loadNotice strong span, #loadNotice a { color: var(--lime, #ddff72); }
+      #loadNotice h2 { margin: 24px 0 8px; font: 800 clamp(30px, 7vw, 42px)/1.1 'Inter Tight', Arial, sans-serif; }
+      #loadNotice p { margin: 0; color: #c6ded3; }
+      #loadNotice button {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 48px;
+        margin: 24px 0 0;
+        padding: 0 21px;
+        background: var(--lime, #ddff72);
+        color: #082a20;
+        font: inherit;
+        font-weight: 750;
+        border: 0;
+        cursor: pointer;
+      }
+      #loadNotice button:disabled { opacity: 0.7; cursor: progress; }
+      #loadNotice details { padding: 0; border: 0; margin-top: 16px; }
+      #loadNotice summary { cursor: pointer; padding: 10px 0; }
+      #loadNotice summary:after { font-size: 16px; }
+      #loadNotice a { display: inline-block; margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <!-- Start the body early so the browser can paint this even if the next style block stalls. -->
+    <dialog id="loadNotice" aria-labelledby="loadTitle" aria-describedby="loadHint">
+      <strong aria-label="Baher Hossam">BH<span>.</span></strong>
+      <h2 id="loadTitle"></h2>
+      <p id="loadHint" role="status"></p>
+      <button type="button" autofocus>Try again
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 4v6h-6M21 10a9 9 0 1 0-2 8"/>
+        </svg>
+      </button>
+      <details hidden>
+        <summary>About Baher</summary>
+        <p></p>
+        <a></a>
+      </details>
+    </dialog>
+    <script>
+      // The whole portfolio arrives in one response. A partial HTML document
+      // can fire DOMContentLoaded even if the main script never reached the browser.
+      let media;
+      (() => {
+        const hosted = /^https?:$/.test(location.protocol);
+        const events = new AbortController();
+        const notice = document.getElementById('loadNotice');
+        const title = document.getElementById('loadTitle');
+        const hint = document.getElementById('loadHint');
+        const retry = notice.querySelector('button');
+        const details = notice.querySelector('details');
+        let probe, timer;
+
+        function show(heading, message) {
+          title.textContent = heading;
+          hint.textContent = message;
+          // The bio and email often arrived before the interrupted media block.
+          const bio = document.querySelector('#about .intro-copy p');
+          const email = document.getElementById('email');
+          if (bio && email && details.hidden) {
+            details.querySelector('p').textContent = bio.textContent.trim();
+            const link = details.querySelector('a');
+            link.href = email.href;
+            link.textContent = email.textContent.trim();
+            details.hidden = false;
+          }
+          if (!notice.open) notice.showModal();
+        }
+
+        function offline() {
+          probe?.abort();
+          show('Connection lost', 'The page will retry when you’re back online.');
+        }
+
+        async function reconnect() {
+          if (!notice.open || probe || media) return;
+          if (!hosted) return location.reload();
+          // Check the same URL before navigating so a failed retry keeps this screen.
+          probe = new AbortController();
+          retry.disabled = true;
+          hint.textContent = 'Checking the connection…';
+          const timeout = setTimeout(() => probe.abort(), 5000);
+          try {
+            const response = await fetch(location.href, { method: 'HEAD', cache: 'no-store', signal: probe.signal });
+            if (!response.ok && response.status !== 405) throw new Error('Page unavailable');
+            if (!media) location.reload();
+          } catch {
+            if (media) return;
+            if (navigator.onLine === false) offline();
+            else show('Still disconnected', 'The portfolio couldn’t be reached. Check your connection and try again.');
+          } finally {
+            clearTimeout(timeout);
+            probe = null;
+            retry.disabled = false;
+          }
+        }
+
+        retry.addEventListener('click', reconnect);
+        notice.addEventListener('cancel', (event) => event.preventDefault());
+        if (hosted) {
+          addEventListener('offline', offline, { signal: events.signal });
+          addEventListener('online', reconnect, { signal: events.signal });
+          // A stalled stream may not trigger an offline event. Let the original
+          // request finish in the background without exposing a half-loaded page.
+          timer = setTimeout(() => {
+            if (notice.open) return;
+            if (!navigator.onLine) offline();
+            else show('Still loading', 'The download may have stalled. You can wait or try again.');
+          }, navigator.onLine ? 7000 : 500);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+          clearTimeout(timer);
+          try {
+            media = JSON.parse(document.getElementById('files').textContent);
+          } catch {
+            if (hosted && !navigator.onLine) offline();
+            else show('Download interrupted', 'The portfolio didn’t finish loading. Please try again.');
+            return;
+          }
+          // Complete local and cached copies work even when the device is offline.
+          events.abort();
+          probe?.abort();
+          if (notice.open) notice.close();
+          notice.remove();
+        }, { once: true });
+      })();
+    </script>
     <style id="theme">
       /* THEME
          Change the base colors here. The gradients behind the laptop match the video.
@@ -2932,8 +3083,6 @@
       OTHER DEALINGS IN THE FONT SOFTWARE.
       */
     </style>
-  </head>
-  <body>
     <!-- COMPILER — Hidden by default, including when JavaScript is disabled. -->
     <div id="compiler" hidden>
       <button id="skipIntro" type="button" aria-keyshortcuts="Escape">Skip intro <kbd>ESC</kbd></button>
@@ -3945,8 +4094,7 @@
         film = $('film'),
         rewind = $('rewind'),
         gallery = $('gallery');
-      let media,
-        index = 0,
+      let index = 0,
         imageIndex = 0,
         previewIndex = 0,
         slideTimer;
@@ -5027,7 +5175,7 @@
 
       // Load the media, wire up controls and measure the layout once the fonts are ready.
       document.addEventListener('DOMContentLoaded', () => {
-        media = JSON.parse($('files').textContent);
+        if (!media) return;
         all('[data-cv]').forEach((a) => (a.href = media.cv));
         all('[data-face]').forEach((img) => (img.src = media.avatar));
         $('aboutPortrait').src = media.aboutPortrait;
