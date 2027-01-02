@@ -8,6 +8,7 @@
 
       THEME controls colors and margins. INTRO contains the name and role.
       COMPILER controls the loading animation, timing and build messages.
+      VISITOR BADGES controls the reversible pass, achievements and runaway brace.
       ABOUT, EXPERIENCE and CONTACT contain the profile text and links.
       SITE SETTINGS and PROJECTS control the clock, slideshow and project content.
       MEDIA holds the embedded images, videos and CV. Use tools/media.mjs to swap files.
@@ -768,7 +769,7 @@
         height: 125px;
         margin: 14px auto 10px;
       }
-      #badgePortrait {
+      .badge-portrait {
         display: block;
         width: 100%;
         height: 100%;
@@ -1360,7 +1361,7 @@
         gap: 1.1em;
         margin-bottom: clamp(44px, 5.7vw, 94px);
       }
-      .section-label span {
+      .section-label > span {
         font-variant-numeric: tabular-nums;
         display: grid;
         place-items: center;
@@ -1629,7 +1630,7 @@
       footer .section-label {
         margin-bottom: clamp(32px, 6svh, 80px);
       }
-      footer .section-label span {
+      footer .section-label > span {
         background: var(--lime);
         color: var(--pine);
       }
@@ -2566,6 +2567,396 @@
           position: absolute;
           inset: -17px;
         }
+      }
+    </style>
+    <style id="visitor-badges">
+      /* VISITOR BADGES — Print a small removable tab on the existing pass. */
+      .flip-tip:not([hidden]) {
+        position: absolute;
+        right: 6px;
+        bottom: -17px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 14px 6px;
+        background: var(--lime);
+        color: var(--dark);
+        box-shadow: 0 4px 5px #041b1830;
+        font: 400 28px/1 'Caveat Brush', cursive;
+        transform-origin: right center;
+        transform: rotate(-11deg) scale(clamp(1, calc(0.63 / var(--strap-size)), 2.6));
+      }
+      .flip-tip .icon { width: 0.9em; height: 0.9em; }
+      #viewBadges:not([hidden]) {
+        display: flex;
+        align-items: center;
+        gap: 0.4em;
+        color: var(--lime);
+        font-weight: 650;
+        min-height: 42px;
+      }
+      #viewBadges:hover { text-decoration: underline; }
+      #passViewer {
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        padding: 0;
+        margin: 0;
+        overflow: hidden;
+        color: var(--paper);
+        background: transparent;
+        border-radius: 0;
+        opacity: 1;
+        box-shadow: none;
+        transform: none;
+      }
+      #passViewer::backdrop {
+        background: #031e17e8;
+        backdrop-filter: blur(15px);
+      }
+      #passViewer.visible::backdrop { opacity: 1; }
+      #closePass {
+        position: absolute;
+        top: max(14px, env(safe-area-inset-top));
+        right: var(--edge);
+        width: 46px;
+        height: 46px;
+        background: #0b362c;
+        color: var(--paper);
+        border: 1px solid #fff6;
+        z-index: 3;
+      }
+      #closePass:hover { background: var(--lime); color: var(--ink); }
+      .pass-scroll {
+        height: 100%;
+        overflow: hidden auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+      }
+      .pass-content {
+        width: min(86%, 940px);
+        min-height: 100%;
+        margin: auto;
+        display: grid;
+        grid-template-columns: 1fr minmax(350px, 1.1fr);
+        align-items: center;
+        gap: clamp(42px, 7vw, 120px);
+        padding-block: 76px 32px;
+      }
+      .pass-station {
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 33px;
+      }
+      /* The rotating card uses the sleeve's original 582 × 1030 coordinates. */
+      .pass-stage {
+        width: clamp(231px, min(26vw, 34dvh), 334px);
+        aspect-ratio: 238 / 392;
+        position: relative;
+        perspective: 1150px;
+        isolation: isolate;
+      }
+      .pass-scale, .pass-rotor, .pass-side {
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: 238px;
+        height: 392px;
+        transform-style: preserve-3d;
+        pointer-events: none;
+      }
+      .pass-scale { transform: scale(var(--pass-fit, 1)); transform-origin: 0 0; }
+      .pass-rotor {
+        transform: rotateZ(-3deg);
+        transition: transform 0.65s cubic-bezier(.25, .77, .18, 1.05);
+      }
+      .reverse .pass-rotor { transform: rotateZ(3deg) rotateY(180deg); }
+      .pass-side {
+        backface-visibility: hidden;
+        transform-style: flat;
+        border-radius: 9px;
+        background: #f3f4f6;
+        box-shadow: 0 18px 40px #00150e66;
+      }
+      #passBack { transform: rotateY(180deg); }
+      .clear-sleeve {
+        position: absolute;
+        left: -172px;
+        top: -536px;
+        display: block;
+        width: 582px;
+        height: 1030px;
+        user-select: none;
+      }
+      #passFront .card { inset: 0; pointer-events: none; }
+      #flipAgain { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .stats-print {
+        position: absolute;
+        inset: 1px;
+        padding: 14px 16px;
+        border-radius: 9px;
+        background: var(--paper);
+        color: var(--ink);
+        line-height: 1;
+      }
+      .stat-top, .stat-title, .stat-numbers, .stats-print dl > div, .badge-heading,
+      .stamp-line, .pass-tools, .pass-tools > * {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .stat-top { font-size: 11px; letter-spacing: 0.12em; font-weight: 760; }
+      .stat-title {
+        border-block: 1.6px solid;
+        margin: 9px 0;
+        padding: 10px 0;
+        font: 900 40px/0.83 'Inter Tight', sans-serif;
+        letter-spacing: -0.048em;
+      }
+      .stat-title span {
+        width: 60px;
+        border: 1.6px solid;
+        border-radius: 50%;
+        background: var(--lime);
+        text-align: center;
+        font: 700 44px/57px Arial, sans-serif;
+        transform: rotate(12deg);
+      }
+      .stat-numbers {
+        margin: 12px 0;
+        text-transform: uppercase;
+        font-weight: 740;
+        font-size: 11px;
+        letter-spacing: 0.075em;
+      }
+      .stat-numbers div { width: 50%; }
+      .stat-numbers div + div { border-left: 1px solid #19332555; padding-left: 16px; }
+      .stat-numbers b { display: block; font: 400 41px/1 'Anton', sans-serif; margin-bottom: 4px; }
+      .stats-print dl > div {
+        padding-block: 7px;
+        border-top: 1px solid #19332544;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .stats-print dd { font-weight: 780; }
+      .coffee-meter { display: flex; align-items: center; gap: 5px; font: bold 23px/14px Arial, sans-serif; }
+      .coffee-meter i {
+        width: 81px;
+        height: 12px;
+        background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 9px);
+        box-shadow: 10px 0 0 var(--lime);
+      }
+      .stats-print p {
+        font: 400 21px/0.92 'Caveat Brush', cursive;
+        text-align: center;
+        transform: rotate(-4deg);
+        margin-top: 6px;
+      }
+      .stats-print .barcode { height: 19px; margin: 14px 0 0; }
+      .pass-tools { gap: 12px; z-index: 1; }
+      .pass-tools > * {
+        justify-content: center;
+        gap: 8px;
+        padding: 0 17px;
+        min-height: 46px;
+        border: 1px solid #ffffff73;
+        font-size: 16px;
+        font-weight: 680;
+        background: var(--dark);
+      }
+      .pass-tools a, .pass-tools button:hover { color: var(--ink); background: var(--lime); border-color: var(--lime); }
+      #jumpBadges { display: none; }
+      #badgeBook {
+        position: relative;
+        width: 100%;
+        scroll-margin-top: 68px;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      .visible #badgeBook { opacity: 1; transition-delay: 0.16s; }
+      .stamp-line {
+        color: var(--lime);
+        font-size: 12px;
+        font-weight: 720;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        border-bottom: 1px solid #ffffff47;
+        padding-bottom: 12px;
+      }
+      .badge-heading { margin-top: 18px; }
+      #badgeHeading { font: 830 clamp(36px, 4vw, 60px)/1.05 'Inter Tight', sans-serif; letter-spacing: -0.045em; }
+      #badgeCount { font: 400 32px/1 'Caveat Brush', cursive; color: var(--lime); transform: rotate(-6deg); }
+      #badgePrompt { margin: 10px 0 24px; color: #d1e6dc; }
+      #badgeList > * {
+        display: grid;
+        width: 100%;
+        align-items: center;
+        grid-template-columns: 46px 1fr 24px;
+        gap: 16px;
+        text-align: left;
+        border-top: 1px solid #ffffff38;
+        padding-block: 14px;
+      }
+      #badgeList > :last-child { border-bottom: 1px solid #ffffff38; }
+      #badgeList .icon:first-child {
+        width: 46px;
+        height: 46px;
+        padding: 10px;
+        border-radius: 50%;
+        border: 1.5px dashed #b7dec4;
+      }
+      #badgeList .earned .icon:first-child {
+        color: var(--ink);
+        border: 2px solid var(--lime);
+        background: var(--lime);
+        box-shadow: inset 0 0 0 1px var(--ink);
+        transform: rotate(-8deg);
+      }
+      #badgeList b { font-weight: 700; font-size: 19px; }
+      #badgeList small { display: block; line-height: 1.3; margin-top: 2px; color: #c8dfd3; font-size: 15px; }
+      #badgeList > :hover b, #badgeList .earned .icon:last-child { color: var(--lime); }
+      @media (max-width: 840px), (max-aspect-ratio: 1/1) {
+        .pass-content { max-width: 465px; width: 90%; grid-template-columns: 100%; gap: 60px; padding-top: 100px; }
+        .pass-stage { width: clamp(220px, min(69vw, 36dvh), 302px); }
+        .pass-tools { gap: 8px; }
+        .pass-tools > * { font-size: 15px; padding-inline: clamp(8px, 3vw, 16px); gap: 5px; }
+        #jumpBadges { display: flex; }
+        #badgeList > * { gap: 10px; }
+      }
+
+      /* The runner stays in empty space beside the photo or on a section rule. */
+      .section-label { position: relative; }
+      .brace-stop {
+        position: absolute;
+        right: 0;
+        width: min(220px, 28%);
+        height: 62px;
+        pointer-events: none;
+        text-transform: none;
+        letter-spacing: normal;
+      }
+      #heroStop {
+        z-index: 7;
+        left: var(--edge);
+        width: 23%;
+        top: 57%;
+      }
+      #bookStop { bottom: -98px; width: 82%; right: 9%; }
+      #badgeBook:has(#bookStop:not(:empty)) { margin-bottom: 98px; }
+      .paper .brace-stop {
+        top: max(0px, calc(var(--bar) - 78px));
+        height: 50px;
+        width: min(220px, 22%);
+      }
+      #escapee {
+        width: 58px;
+        height: 62px;
+        position: absolute;
+        left: 0;
+        top: 0;
+        color: var(--paper);
+        pointer-events: auto;
+        touch-action: manipulation;
+        cursor: pointer;
+        filter: drop-shadow(0 2px 2px #0520134d);
+      }
+      #escapee svg {
+        display: block;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .escape-glyph { stroke: #ffbc99; stroke-width: 8; }
+      .paper #escapee { width: 47px; height: 50px; color: var(--ink); }
+      .paper .escape-glyph { stroke: #126048; }
+      #escapee span {
+        position: absolute;
+        top: -24px;
+        left: 50%;
+        transform: translateX(-50%) rotate(-9deg);
+        font: 400 21px/1.1 'Caveat Brush', cursive;
+        white-space: nowrap;
+        color: var(--ink);
+        padding: 2px 8px 3px;
+        background: var(--lime);
+        box-shadow: 1px 2px 0 #071f17;
+        cursor: pointer;
+      }
+      .paper #escapee span {
+        left: auto;
+        right: 100%;
+        top: 8px;
+        transform: rotate(-9deg);
+      }
+      #about #escapee.lower span { right: 0; top: -26px; }
+      .escape-legs { transform-origin: 32px 40px; }
+      .escape-dust { opacity: 0; }
+      #escapee.running .escape-legs { animation: sprint 0.18s steps(1) infinite; }
+      #escapee.running .escape-dust { opacity: 1; animation: trail 0.23s ease-out infinite; }
+      #escapee.running span { visibility: hidden; }
+      .caught-code {
+        position: fixed;
+        pointer-events: none;
+        z-index: 40;
+        color: var(--lime);
+        text-shadow: 1px 2px 0 var(--ink);
+        font: 700 24px/1 monospace;
+      }
+      @media (max-width: 860px), (max-aspect-ratio: 1/1) {
+        #heroStop { top: max(34%, calc(var(--bar) + min(48vw, 305px))); width: 20%; }
+        #escapee span { font-size: 17px; }
+      }
+      @media (max-width: 580px) {
+        #experience #escapee span { display: none; }
+        #experience .brace-stop { width: 16%; }
+      }
+      @media (max-width: 365px) {
+        #experience .brace-stop { top: 25px; }
+        #about .brace-stop { width: 18%; }
+        .flip-tip:not([hidden]) { font-size: 24px; padding-inline: 9px; }
+      }
+      #badgeToast {
+        position: fixed;
+        z-index: 36;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--lime);
+        color: var(--ink);
+        box-shadow: 0 5px 0 #082a20, 0 12px 35px #041d1952;
+        width: max-content;
+        max-width: 94%;
+      }
+      #badgeToast:not([hidden]), #badgeToast button { display: flex; align-items: center; }
+      #badgeToast button { min-height: 62px; padding: 8px 15px; gap: 13px; text-align: left; }
+      #badgeToast b:not([hidden]) { display: block; font-size: 18px; }
+      #badgeToast small:not([hidden]) { display: block; font-size: 11px; font-weight: 720; text-transform: uppercase; letter-spacing: .1em; }
+      #badgeToast .icon:first-child { font-size: 25px; }
+      #badgeToast #hideReward { padding-inline: 10px; border-left: 1px solid #072b2350; }
+      #hideReward .icon:first-child { font-size: 17px; }
+      #badgeToast.over-photo { bottom: max(104px, 14svh); }
+      #badgeToast:not(.over-photo) {
+        top: calc(var(--bar) / 2);
+        bottom: auto;
+        transform: translate(-50%, -50%);
+        left: var(--badge-left);
+      }
+      #badgeToast.compact #hideReward, #badgeToast.compact #seeReward .icon:last-child { display: none; }
+      #badgeToast.compact #seeReward { padding: 6px 8px; min-height: 40px; gap: 6px; }
+      #badgeToast.compact b:not([hidden]) { font-size: 15px; }
+      #badgeToast.compact small:not([hidden]) { font-size: 12px; }
+      #badgeToast.compact #seeReward span:has(small[hidden]) { display: none; }
+      #badgeToast.compact #seeReward:has(small[hidden]) { padding-inline: 3px; }
+      #badgeToast.compact #seeReward:has(small[hidden]) .icon { width: 22px; height: 22px; }
+      @media (max-width: 360px) {
+        #badgeToast.over-photo button { padding-inline: 9px; gap: 8px; }
+        #badgeToast.over-photo small:not([hidden]) { font-size: 10px; letter-spacing: .04em; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #passViewer *, #passViewer::backdrop, #escapee * { animation: none !important; transition: none !important; }
       }
     </style>
     <style id="compiler-theme">
@@ -3553,6 +3944,22 @@
       <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14" /></symbol>
       <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l13-8Z" /></symbol>
       <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></symbol>
+      <symbol id="turnCard" viewBox="0 0 24 24">
+        <path d="M6 8V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3M6 17v2a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-2M3 10c-4 6 21 6 18 0m-4-1 4 1 1 4"/>
+      </symbol>
+      <symbol id="medal" viewBox="0 0 24 24">
+        <circle cx="12" cy="9" r="7"/><path d="m8 15-2 7 6-3 6 3-2-7M12 6v6M9.4 7.5l5.2 3m0-3-5.2 3"/>
+      </symbol>
+      <symbol id="checked" viewBox="0 0 24 24"><path d="m4 12 5.5 6L20 6"/></symbol>
+      <symbol id="study" viewBox="0 0 24 24">
+        <path d="m1 9 11-6 11 6-11 6zM6 12v5q6 6 12 0v-5m4-2v7"/>
+      </symbol>
+      <symbol id="circuits" viewBox="0 0 24 24">
+        <rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 5V2m6 3V2m4 7h3m-3 6h3M9 22v-3m6 3v-3M5 9H2m3 6H2m8-5h4v4h-4z"/>
+      </symbol>
+      <symbol id="braces" viewBox="0 0 24 24">
+        <path d="M9 3C3 3 10 12 2 12c8 0 1 9 7 9M15 3c6 0-1 9 7 9-8 0-1 9-7 9"/>
+      </symbol>
     </svg>
     <a class="skip" href="#about">Skip to profile</a>
     <!--
@@ -3617,19 +4024,21 @@
             <img id="cut" class="photograph" alt="" fetchpriority="high" />
             <!-- The pass shares the About photo. Adjust only its crop in #badgePortrait. -->
             <div class="strap" id="strap">
-              <a href="#about" class="pass" aria-label="About Baher Hossam">
+              <a href="#about" class="pass" id="passLink" aria-label="About Baher Hossam">
                 <div class="pass-art">
                   <img id="sleeve" alt="" draggable="false" />
                   <div class="card">
                     <div class="pass-head">DEVELOPER<br />PASS<span>&lt;/&gt;</span></div>
-                    <div class="pass-photo"><span id="badgePortrait" aria-hidden="true"></span><i>✳</i></div>
+                    <div class="pass-photo"><span class="badge-portrait" id="badgePortrait" aria-hidden="true"></span><i>✳</i></div>
                     <b>Baher Hossam</b><small>FULL-STACK WEB DEVELOPER</small>
                     <div class="barcode"></div>
                     <div class="serial"><span>BH – 1088</span><span>CAIRO, EG</span></div>
+                    <span class="flip-tip" hidden>Flip me <svg class="icon"><use href="#turnCard"/></svg></span>
                   </div>
                 </div>
               </a>
             </div>
+            <div class="brace-stop" id="heroStop"></div>
             <!-- Update the profile links here and in the footer. Set the clock in SITE SETTINGS. -->
             <div class="dock">
               <div class="socials">
@@ -3711,7 +4120,7 @@
       -->
       <section class="paper" id="about">
         <div class="wrap">
-          <div class="section-label"><span>01</span>About me</div>
+          <div class="section-label"><span>01</span>About me<div class="brace-stop"></div></div>
           <div class="bio">
             <div class="portrait">
               <figure>
@@ -3778,7 +4187,7 @@
       -->
       <section class="paper" id="experience">
         <div class="wrap">
-          <div class="section-label"><span>02</span>Experience &amp; education</div>
+          <div class="section-label"><span>02</span>Experience &amp; education<div class="brace-stop"></div></div>
           <div class="history">
             <h2>Experience</h2>
             <div>
@@ -3952,7 +4361,12 @@
             </form>
           </div>
           <div class="end">
-            <span>© <span id="thisYear"></span> Baher Hossam</span>
+            <span>© <span id="thisYear"></span> Baher Hossam
+              <button type="button" id="viewBadges" aria-haspopup="dialog" hidden>
+                <svg class="icon" aria-hidden="true"><use href="#medal"/></svg>
+                Visitor badges <span id="badgeTotal"></span>
+              </button>
+            </span>
             <div class="socials">
               <a target="_blank" rel="noopener" href="https://github.com/BAHER1088">
                 <svg class="icon"><use href="#gh" /></svg>
@@ -3971,6 +4385,96 @@
         </div>
       </footer>
     </main>
+    <!-- VISITOR BADGES — Optional shortcuts. Every section has its own ordinary navigation. -->
+    <dialog id="passViewer" aria-label="Baher’s developer pass and visitor badges">
+      <button type="button" class="round" id="closePass" aria-label="Close developer pass" autofocus>
+        <svg class="icon"><use href="#close"/></svg>
+      </button>
+      <div class="pass-scroll">
+        <div class="pass-content">
+          <div class="pass-station">
+            <div class="pass-stage">
+              <div class="pass-scale">
+                <div class="pass-rotor">
+                  <div class="pass-side" id="passFront" inert></div>
+                  <div class="pass-side" id="passBack">
+                    <img class="clear-sleeve" alt="" draggable="false"/>
+                    <div class="stats-print">
+                      <div class="stat-top"><span>BH – 1088</span><span>CAIRO, EG</span></div>
+                      <div class="stat-title">DEV<br/>STATS<span>✳</span></div>
+                      <div class="stat-numbers">
+                        <div><b id="projectStat"></b>Projects</div>
+                        <div><b id="hardwareStat"></b>With ESP32</div>
+                      </div>
+                      <dl>
+                        <div><dt>Stack</dt><dd>Angular + Node.js</dd></div>
+                        <div><dt>Sleep</dt><dd>undefined</dd></div>
+                        <div><dt>Caffeine</dt><dd class="coffee-meter"><i></i>∞</dd></div>
+                      </dl>
+                      <p>Runs on coffee.<br/>Occasionally on Wi-Fi.</p>
+                      <div class="barcode"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button id="flipAgain" type="button" aria-label="Flip developer pass" aria-pressed="true"></button>
+            </div>
+            <div class="pass-tools">
+              <button id="flipButton" type="button"><svg class="icon"><use href="#turnCard"/></svg> Flip ID</button>
+              <a href="#about">About me <svg class="icon"><use href="#ne"/></svg></a>
+              <button id="jumpBadges" type="button"><svg class="icon"><use href="#medal"/></svg><span></span></button>
+            </div>
+          </div>
+          <section id="badgeBook" aria-labelledby="badgeHeading">
+            <div class="stamp-line">Baher Hossam <span>Visitor pass</span></div>
+            <div class="badge-heading">
+              <h2 id="badgeHeading" tabindex="-1">Your badges</h2>
+              <span id="badgeCount"></span>
+            </div>
+            <p id="badgePrompt" role="status">Pick a badge to explore my work.</p>
+            <div id="badgeList">
+              <button type="button" data-badge="flip" data-quip="My back end runs on coffee.">
+                <svg class="icon"><use href="#turnCard"/></svg>
+                <span><b>Double take</b><small>Flip my developer ID</small></span>
+              </button>
+              <a href="#projects" data-badge="zoom" data-quip="It’s a feature, I swear.">
+                <svg class="icon"><use href="#expand"/></svg>
+                <span><b>Pixel inspector</b><small>Open a project screenshot up close</small></span>
+              </a>
+              <a href="#about" data-badge="bio" data-quip="No PIN required.">
+                <svg class="icon"><use href="#circuits"/></svg>
+                <span><b>Circuit breaker</b><small>Read about my fingerprint ATM project</small></span>
+              </a>
+              <a href="#experience" data-badge="role" data-quip="No homework today.">
+                <svg class="icon"><use href="#study"/></svg>
+                <span><b>Class act</b><small>Open a role to see what I taught or built</small></span>
+              </a>
+              <button type="button" data-badge="catch" data-quip="Finally, some closure!">
+                <svg class="icon"><use href="#braces"/></svg>
+                <span><b>Bracket wrangler</b><small>Let the runaway brace out and catch it</small></span>
+              </button>
+            </div>
+            <div class="brace-stop" id="bookStop"></div>
+          </section>
+        </div>
+      </div>
+    </dialog>
+    <button id="escapee" type="button" hidden aria-label="Catch the escaped closing brace">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <g class="escape-dust"><path d="M5 37h13M1 43h11M9 49h7"/></g>
+        <g class="escape-legs"><path d="M29 39 23 54l-7-3m18-10 12 6-3 10h7"/></g>
+        <path class="escape-glyph" d="M27 7q10 0 10 8v3q0 7 9 7-9 0-9 7v3q0 8-10 8"/>
+      </svg>
+      <span aria-hidden="true">Catch me!</span>
+    </button>
+    <aside id="badgeToast" hidden>
+      <button type="button" id="seeReward" aria-haspopup="dialog">
+        <svg class="icon"><use href="#medal"/></svg>
+        <span><small>Badge earned</small><b></b></span><svg class="icon"><use href="#ne"/></svg>
+      </button>
+      <button type="button" aria-label="Dismiss badge" id="hideReward"><svg class="icon"><use href="#close"/></svg></button>
+    </aside>
+    <span class="sr" role="status" id="rewardStatus"></span>
     <!-- Each project's shots supply the captions and alternative text. -->
     <dialog id="gallery" aria-labelledby="galleryTitle">
       <div class="viewer-head">
@@ -4609,7 +5113,7 @@
         if (touching) return;
         settle = setTimeout(() => {
           linked = '';
-          if (gallery.open) return;
+          if (gallery.open || $('passViewer').open) return;
           settledStop = target;
           if (scrollY >= aboutStop * stopHeight - 1 || (shortScreen.matches && scrollY < stopHeight)) return;
           const start = target * stopHeight;
@@ -4784,7 +5288,7 @@
         $('playback').setAttribute('aria-label', action);
         $('playback').title = action;
         one('#playback use').setAttribute('href', autoPlay ? '#pause' : '#play');
-        if (!autoPlay || gallery.open || document.hidden || (mode !== 'work' && mode !== 'stacked')) return;
+        if (!autoPlay || gallery.open || $('passViewer').open || document.hidden || (mode !== 'work' && mode !== 'stacked')) return;
         slideTimer = setTimeout(() => {
           const rect = $('display').getBoundingClientRect();
           if (rect.top < innerHeight && rect.bottom > 0) {
@@ -5076,6 +5580,390 @@
         });
       }
 
+      // VISITOR BADGES — A visitor can jump to any destination from the start.
+      // Only the five earned stamps are remembered, and only for this tab.
+      function enableVisitorBadges() {
+        const viewer = $('passViewer');
+        const book = $('badgeBook');
+        const stage = one('.pass-stage');
+        const scrollArea = one('.pass-scroll');
+        const pass = $('passLink');
+        const toast = $('badgeToast');
+        const runner = $('escapee');
+        const badges = [...all('#badgeList [data-badge]')];
+        const badge = (id) => badges.find((row) => row.dataset.badge === id);
+        const storageKey = 'baher.visitor.badges';
+        const earned = new Set();
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(storageKey));
+          if (Array.isArray(saved)) for (const id of saved) if (badge(id)) earned.add(id);
+        } catch { /* Keep this visit in memory when browser storage is unavailable. */ }
+        let toastTimer;
+
+        for (const row of badges) {
+          const mark = one('#badgeList .icon').cloneNode(true);
+          row.append(mark);
+        }
+        function paintStamps() {
+          const count = earned.size + '/' + badges.length;
+          $('badgeCount').textContent = earned.size + ' / ' + badges.length;
+          $('badgeTotal').textContent = count;
+          $('jumpBadges').setAttribute('aria-label', 'Your badges, ' + earned.size + ' of ' + badges.length);
+          one('#jumpBadges span').textContent = count;
+          for (const row of badges) {
+            const done = earned.has(row.dataset.badge);
+            row.classList.toggle('earned', done);
+            row.querySelector('.icon:last-child use').setAttribute('href', done ? '#checked' : '#ne');
+            row.setAttribute('aria-label', (done ? 'Earned. ' : '') + row.querySelector('b').textContent +
+              '. ' + row.querySelector('small').textContent);
+          }
+        }
+        function hideToast() {
+          clearTimeout(toastTimer);
+          toast.hidden = true;
+        }
+        function placeToast(id) {
+          // Use the gap in the header when it fits. Keep the phone's scroll
+          // hint and the paragraph that just earned a badge in view.
+          const left = one('.logo').getBoundingClientRect().right;
+          const right = one(compact.matches ? '.cv' : '#nav').getBoundingClientRect().left;
+          const space = right - left;
+          toast.style.setProperty('--badge-left', (left + right) / 2 + 'px');
+          toast.className = '';
+          const name = one('#seeReward b'), caption = one('#seeReward small');
+          name.hidden = caption.hidden = false;
+          if (space > toast.offsetWidth + 32) return;
+          if (id === 'catch' && scrollY < innerHeight / 2) {
+            toast.className = 'over-photo';
+            return;
+          }
+          toast.className = 'compact';
+          caption.textContent = $('badgeTotal').textContent;
+          if (space < toast.offsetWidth + 20) name.hidden = true;
+          if (space < toast.offsetWidth + 12) caption.hidden = true;
+        }
+        function award(id) {
+          if (earned.has(id)) return;
+          earned.add(id);
+          try { sessionStorage.setItem(storageKey, JSON.stringify([...earned])); } catch {}
+          paintStamps();
+          const row = badge(id);
+          const name = row.querySelector('b').textContent;
+          const full = earned.size === badges.length;
+          const summary = full ? 'All tests passed! Thanks for exploring.' : name + '! ' + row.dataset.quip;
+          if (viewer.open) {
+            $('badgePrompt').textContent = summary;
+            animate(row.querySelector('.icon'), [
+              { transform: 'scale(1.9) rotate(18deg)', opacity: 0 },
+              { transform: 'scale(.86) rotate(-12deg)', opacity: 1, offset: .65 },
+              { transform: 'scale(1) rotate(-8deg)' },
+            ], 420, id === 'flip' ? 330 : 0);
+            return;
+          }
+          $('rewardStatus').textContent = 'Badge earned. ' + name + '. ' + $('badgeTotal').textContent;
+          $('seeReward').setAttribute('aria-label', $('rewardStatus').textContent + '. View badges');
+          $('seeReward').dataset.summary = summary;
+          one('#seeReward b').textContent = name;
+          one('#seeReward small').textContent = $('badgeTotal').textContent + ' · ' +
+            (full ? 'All tests passed!' : row.dataset.quip);
+          hideToast();
+          toast.hidden = false;
+          placeToast(id);
+          animate(toast, [
+            { opacity: 0, translate: '0 24px', rotate: '4deg' },
+            { opacity: 1, translate: '0 -4px', rotate: '-2deg', offset: .7 },
+            { opacity: 1, translate: '0', rotate: '0deg' },
+          ], 400);
+          toastTimer = setTimeout(() => {
+            toastTimer = null;
+            if (!toast.matches(':focus-within, :hover')) hideToast();
+          }, 3700);
+        }
+        paintStamps();
+        $('viewBadges').hidden = false;
+        $('hideReward').onclick = hideToast;
+        toast.addEventListener('pointerleave', (event) => {
+          if (!toastTimer && event.pointerType === 'mouse' && !toast.matches(':focus-within')) hideToast();
+        });
+        toast.addEventListener('focusout', (event) => { if (!toast.contains(event.relatedTarget)) hideToast(); });
+        addEventListener('scroll', hideToast, { passive: true });
+        addEventListener('resize', hideToast);
+
+        // Reuse the real sleeve and print so the wallet matches the hanging ID.
+        const print = pass.querySelector('.card').cloneNode(true);
+        print.querySelector('.badge-portrait').removeAttribute('id');
+        print.querySelector('.flip-tip').remove();
+        const sleeve = one('#passBack .clear-sleeve');
+        sleeve.src = media.sleeve;
+        $('passFront').append(sleeve.cloneNode(), print);
+        $('projectStat').textContent = pad(projects.length);
+        $('hardwareStat').textContent = pad(projects.filter((item) => item.tech.includes('ESP32')).length);
+        pass.setAttribute('aria-haspopup', 'dialog');
+        pass.setAttribute('aria-label', 'Flip Baher’s developer ID and explore visitor badges');
+        pass.querySelector('.flip-tip').hidden = false;
+        const fit = () => stage.style.setProperty('--pass-fit', stage.clientWidth / 238);
+        new ResizeObserver(fit).observe(stage);
+        function setSide(back) {
+          stage.classList.toggle('reverse', back);
+          $('passFront').inert = back;
+          $('passBack').inert = !back;
+          $('flipAgain').setAttribute('aria-pressed', String(back));
+          $('flipButton').setAttribute('aria-pressed', String(back));
+          if (back) award('flip');
+        }
+        function showBook() {
+          $('badgeHeading').focus({ preventScroll: true });
+          book.scrollIntoView({ block: 'start', behavior: reduced.matches ? 'instant' : 'smooth' });
+        }
+        function openPass(fromHero) {
+          if (viewer.open || gallery.open) return;
+          const source = pass.querySelector('.card').getBoundingClientRect();
+          hideToast();
+          putAway();
+          setMenu(false);
+          clearTimeout(slideTimer);
+          $('badgePrompt').textContent = earned.size === badges.length
+            ? 'All tests passed! Thanks for exploring.' : 'Pick a badge to explore my work.';
+          setSide(false);
+          viewer.showModal();
+          scrollArea.scrollTop = 0;
+          fit();
+          const rect = stage.getBoundingClientRect();
+          viewer.classList.add('visible');
+          $('strap').style.opacity = '0';
+          if (fromHero) {
+            const x = source.left + source.width / 2 - rect.left - rect.width / 2;
+            const y = source.top + source.height / 2 - rect.top - rect.height / 2;
+            animate(stage, [
+              { transform: move([x, y, source.height / rect.height]) + ' rotate(8deg)' },
+              { transform: 'translateY(-5px) scale(1.025)', offset: .76 },
+              { transform: 'none' },
+            ], 650);
+            setSide(true);
+          } else if ($('jumpBadges').offsetWidth) {
+            scrollArea.scrollTop = book.offsetTop - 70;
+          }
+          animate(one('.pass-tools'), [{ opacity: 0, translate: '0 10px' }, { opacity: 1, translate: '0' }], 300, 270);
+        }
+        function dismissPass() {
+          if (!viewer.open) return;
+          putAway();
+          viewer.close();
+          viewer.classList.remove('visible');
+          $('strap').style.removeProperty('opacity');
+          schedulePreview();
+          scheduleEscape();
+        }
+        pass.addEventListener('click', (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          openPass(true);
+        });
+        pass.addEventListener('keydown', (event) => {
+          if (event.key === ' ') { event.preventDefault(); openPass(true); }
+        });
+        $('viewBadges').onclick = () => openPass(false);
+        $('seeReward').onclick = () => {
+          openPass(false);
+          $('badgePrompt').textContent = $('seeReward').dataset.summary;
+        };
+        $('closePass').onclick = dismissPass;
+        viewer.addEventListener('cancel', (event) => { event.preventDefault(); dismissPass(); });
+        viewer.addEventListener('click', (event) => {
+          if (event.target.closest('a') || event.target.matches('.pass-scroll,.pass-content,.pass-station')) dismissPass();
+        });
+        $('flipAgain').onclick = $('flipButton').onclick = () => setSide(!stage.classList.contains('reverse'));
+        $('jumpBadges').onclick = showBook;
+        badge('flip').onclick = () => {
+          scrollArea.scrollTo({ top: 0, behavior: reduced.matches ? 'instant' : 'smooth' });
+          $('flipAgain').focus({ preventScroll: true });
+          setSide(!stage.classList.contains('reverse'));
+        };
+
+        // A mouse approach or first tap sends the brace sprinting. It can
+        // be caught from the first landing onward, even during later hops.
+        const visible = new Set();
+        const taunts = ['Nice try!', 'Off by 1!', 'Too slow!', 'Low RAM!'];
+        const sign = runner.querySelector('span');
+        const hopsPerSprint = 3;
+        let escapeTimer, hopTimer, journey, spot, lap, chasing;
+        function stopHop() {
+          clearTimeout(hopTimer);
+          journey?.cancel();
+          journey = null;
+          runner.classList.remove('running');
+        }
+        function putAway() {
+          stopHop();
+          if (!spot) return;
+          spot = null;
+          runner.hidden = true;
+          document.body.append(runner);
+        }
+        function rest() {
+          if (!spot || reduced.matches || runner.matches(':focus-visible')) return;
+          const last = lap >= hopsPerSprint * taunts.length;
+          const delay = (chasing ? 450 : 720) + Math.random() * 140;
+          hopTimer = setTimeout(() => {
+            if (last) { putAway(); scheduleEscape(24000); }
+            else hop();
+          }, delay);
+        }
+        function hop() {
+          if (!spot) return;
+          // Start from the current position if a visitor interrupts a hop.
+          const from = runner.getBoundingClientRect();
+          stopHop();
+          const track = spot.getBoundingClientRect();
+          const width = Math.max(0, spot.clientWidth - runner.offsetWidth);
+          const startX = from.left - track.left;
+          const startY = from.top - track.top;
+          const inset = .06 + Math.random() * .18;
+          const landing = startX > width / 2 ? inset : 1 - inset;
+          const x = width * landing;
+          // On narrow phones the clear strip beside the portrait is only
+          // a few pixels wider than the button. Dodge vertically there.
+          const vertical = width < 96 && spot !== $('bookStop') && track.bottom + 66 <= innerHeight;
+          const y = vertical && !reduced.matches && startY < 30 ? 66 : 0;
+          runner.style.left = 'calc((100% - ' + runner.offsetWidth + 'px) * ' + landing + ')';
+          runner.style.top = y + 'px';
+          runner.classList.toggle('lower', y > 0);
+          sign.textContent = chasing ? taunts[Math.floor(lap / hopsPerSprint)] : 'Catch me!';
+          if (reduced.matches) return;
+          runner.classList.add('running');
+          journey = runner.animate([0, .25, .5, .75, 1].map((t) => ({
+            transform: move([(startX - x) * (1 - t), (startY - y) * (1 - t) - 56 * t * (1 - t), 1]) +
+              ' rotate(' + (x > startX ? 1 : -1) * Math.sin(t * Math.PI) * 9 + 'deg)',
+          })), { duration: chasing ? 255 : 430, easing: 'cubic-bezier(.25,.32,.68,.92)' });
+          journey.onfinish = () => {
+            lap++;
+            if (lap % hopsPerSprint) return hop();
+            runner.classList.remove('running');
+            rest();
+          };
+        }
+        function dodge() {
+          if (!spot || chasing || reduced.matches) return;
+          chasing = true;
+          lap = 0;
+          hop();
+        }
+        function escapeTo(target) {
+          putAway();
+          spot = target;
+          target.append(runner);
+          runner.style.left = runner.style.top = '0px';
+          runner.hidden = false;
+          chasing = false;
+          lap = 0;
+          hop();
+        }
+        function scheduleEscape(delay = 2100) {
+          clearTimeout(escapeTimer);
+          if (earned.has('catch') || viewer.open || gallery.open || document.hidden || !visible.size) return;
+          escapeTimer = setTimeout(() => {
+            if (spot || !visible.size || viewer.open || gallery.open || document.hidden) return;
+            if (compileIntro || inMotion() || $('header').classList.contains('expanded')) return scheduleEscape();
+            const target = [...visible].find((node) => !node.closest('[inert]'));
+            if (target) escapeTo(target);
+          }, delay);
+        }
+        const watch = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.intersectionRatio >= .8) visible.add(entry.target);
+            else visible.delete(entry.target);
+          }
+          if (spot && spot !== $('bookStop') && !visible.has(spot)) putAway();
+          if (!spot) scheduleEscape(visible.has($('heroStop')) ? 2600 : 650);
+        }, { threshold: .8, rootMargin: '-84px 0px -10px' });
+        all('main .brace-stop').forEach((el) => watch.observe(el));
+        // The sticky hero can stay in the viewport behind the project viewer.
+        new MutationObserver(() => {
+          if ($('hero').inert && spot === $('heroStop')) putAway();
+          if (!$('hero').inert && !spot) scheduleEscape();
+        }).observe($('hero'), { attributes: true, attributeFilter: ['inert'] });
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) putAway();
+          else scheduleEscape();
+        });
+        reduced.addEventListener('change', () => { if (spot) escapeTo(spot); });
+        runner.onpointerenter = (event) => {
+          if (event.pointerType === 'mouse' && !runner.matches(':focus-visible')) dodge();
+        };
+        runner.onfocus = () => {
+          if (!runner.matches(':focus-visible')) return;
+          stopHop();
+          // Stopping a jump for keyboard focus counts as a safe landing.
+          lap = Math.max(1, lap);
+        };
+        runner.onblur = () => {
+          if (!journey) rest();
+        };
+        function celebrateCatch() {
+          if (reduced.matches) return;
+          const rect = runner.getBoundingClientRect();
+          [...'{}+*/<>;'].forEach((glyph, i) => {
+            const bit = document.createElement('span');
+            bit.className = 'caught-code';
+            bit.setAttribute('aria-hidden', 'true');
+            bit.textContent = glyph;
+            bit.style.left = rect.x + rect.width / 2 - 7 + 'px';
+            bit.style.top = rect.y + rect.height / 2 - 12 + 'px';
+            (viewer.open ? viewer : document.body).append(bit);
+            const angle = i * Math.PI / 4;
+            const x = Math.cos(angle) * 72, y = Math.sin(angle) * 58;
+            const burst = bit.animate([
+              { transform: 'scale(.35)' },
+              { transform: move([x, y - 12, 1]) + ' rotate(20deg)', opacity: 1, offset: .55 },
+              { transform: move([x * 1.2, y + 8, .8]) + ' rotate(60deg)', opacity: 0 },
+            ], { duration: 580, easing: 'ease-out' });
+            burst.onfinish = burst.oncancel = () => bit.remove();
+          });
+        }
+        runner.onclick = (event) => {
+          const keyboard = event.detail === 0;
+          if (!keyboard && !reduced.matches) {
+            if (!chasing) dodge();
+            if (lap === 0) return;
+          }
+          const inBook = spot === $('bookStop');
+          celebrateCatch();
+          putAway();
+          award('catch');
+          if (inBook) {
+            $('badgePrompt').textContent = earned.size === badges.length
+              ? 'All tests passed! Thanks for exploring.' : 'Bracket wrangler! Finally, some closure.';
+            if (keyboard) badge('catch').focus();
+          } else if (keyboard) $('seeReward').focus({ preventScroll: true });
+        };
+        badge('catch').onclick = (event) => {
+          escapeTo($('bookStop'));
+          runner.scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'instant' : 'smooth' });
+          if (event.detail === 0) runner.focus({ preventScroll: true });
+        };
+
+        // Reward actual engagement, not a quick scroll past a section.
+        const bioText = one('.intro-copy p:nth-of-type(2)');
+        let reading;
+        const bio = new IntersectionObserver(([entry]) => {
+          clearTimeout(reading);
+          if (entry.intersectionRatio >= .65) reading = setTimeout(function checkReading() {
+            if (compileIntro) { reading = setTimeout(checkReading, 1800); return; }
+            if (document.hidden || viewer.open || gallery.open) return;
+            award('bio');
+            bio.disconnect();
+          }, 1800);
+        }, { threshold: .65 });
+        if (!earned.has('bio')) bio.observe(bioText);
+        all('#experience details').forEach((row) => row.addEventListener('toggle', () => {
+          if (row.open) award('role');
+        }));
+        gallery.addEventListener('close', () => {
+          award('zoom');
+          scheduleEscape();
+        });
+      }
+
       function controls() {
         enableContactForm();
         all('#experience details').forEach(enableExperience);
@@ -5084,6 +5972,7 @@
         compact.addEventListener('change', () => setMenu(false));
         one('.menu').onclick = () => setMenu(!menuOpen());
         document.addEventListener('click', (e) => {
+          if (e.defaultPrevented) return;
           if (!e.target.closest('.menu')) setMenu(false);
           const a = e.target.closest('a[href^="#"]');
           if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -5121,6 +6010,7 @@
         enableSwipe(gallery);
         enableSwipe($('work'));
         addEventListener('keydown', (e) => {
+          if ($('passViewer').open) return;
           if (
             e.altKey ||
             e.metaKey ||
@@ -5183,6 +6073,7 @@
         const studioReady = loadStudio();
         updateProject(0, false);
         controls();
+        enableVisitorBadges();
         const cairo = new Intl.DateTimeFormat('en-US', {
           timeZone,
           hour: '2-digit',
@@ -5228,7 +6119,7 @@
         addEventListener(
           'wheel',
           (e) => {
-            if (compileIntro || e.ctrlKey || e.metaKey || e.shiftKey || gallery.open) return;
+            if (compileIntro || e.ctrlKey || e.metaKey || e.shiftKey || gallery.open || $('passViewer').open) return;
             linked = '';
             // A wheel event can cancel a native smooth scroll. Carry that event's
             // distance forward from the destination instead of losing the new input.
